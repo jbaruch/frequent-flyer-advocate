@@ -19,6 +19,8 @@ This skill is an action router — pick the step that matches the user's intent
 and execute only that step. Do not run other steps; do not parallelize.
 Explicit chains:
 
+- Step 12 performs readiness and migration inside its command. Do not run the
+  separate Steps 1 and 3 before it
 - Steps 3-10 all touch the store — run Step 1 first when readiness is unknown
 - Step 1 is both an action and a prerequisite, and the two do not chain alike:
   - Invoked directly, when readiness itself is what the user asked about, it
@@ -35,16 +37,18 @@ Explicit chains:
   zero. Records the reader cannot consume mean every later command returns a
   subset, so it continues to Step 11 and stops instead
 - Step 3 invoked directly finishes there
-- Step 11 chains back exactly once, to Step 2, and only for a missing store
-- Step 2 re-runs Step 1 once and routes it on the original request, the same
-  split as above; it never loops
+- Only an initial exit `3` (missing store) can chain from Step 11 to Step 2,
+  once, after the user chooses how to bootstrap
+- Step 2 retries the Step 12 command directly for that request. For other
+  requests it re-runs Step 1 once and routes on the original request. Neither
+  path bootstraps again
 - Any step reporting a failure continues to Step 11 (Handle Errors)
 - Every other Step 11 branch finishes without chaining
 
 This skill is the owner of the inventory artifact. Shape changes to the store
-belong to it and to no other skill, and Step 3 is the only place a migration
-runs. The record shape, the writer/reader contract, and the migration policy
-are documented beside it:
+belong to it and to no other skill. Steps 3 and 12 use the same owner migration.
+The record shape, the writer/reader contract, and the migration policy are
+documented beside it:
 
 ```text
 skills/using-travel-credits/state-schema.md
@@ -93,7 +97,10 @@ python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py link --json --
 `init --default` creates a fresh store at the default path. `init --path "<dir>"`
 creates one elsewhere and symlinks it back.
 
-Re-run Step 1 once, and route on the original request. Exit `0` reports the
+For a Step 12 request, retry its command once instead of re-running Step 1.
+Report and stop on another failure, without bootstrapping again.
+
+For other requests, re-run Step 1 once, and route on the original request. Exit `0` reports the
 store ready and finishes when readiness itself is what the user asked about;
 otherwise it continues to Step 3 and from there to the step that needed the
 store. Anything else continues to Step 11 and does not return — a bootstrap that
@@ -275,7 +282,7 @@ store, which this skill forbids. Finish here.
 
 ## Step 11 — Handle Errors
 
-- Exit `3`, no store at the path. Ask the user which bootstrap they want, then
+- Initial exit `3`, no store at the path. Ask the user which bootstrap they want, then
   continue to Step 2 to run it. Never create one unasked: a store may exist
   unlinked in cloud storage, and `init` beside it forks the data.
 - Exit `4`, store unusable. The path is a plain file, or a dangling symlink
@@ -300,4 +307,28 @@ store, which this skill forbids. Finish here.
 - Rejected `--type` on Step 8. Read `--help` for the accepted set. Never guess
   from an abbreviation's plain-English reading.
 
-Report the reason in one line. Every branch except exit `3` finishes here.
+For exit `5` from Step 12, no lists were returned. If the error is
+`invalid_section_boundaries`, report that the store boundaries are damaged and
+stop. Repair is the user's action. Otherwise apply the count-based recovery
+above. An initial exit `3` follows the bootstrap branch above. All other
+Step 12 failures, including a second exit `3`, stop here. Report the reason in
+one line.
+
+## Step 12 — Check Prior Compensation
+
+Run this command once with both filters, each passed as one argument. It
+performs its own readiness check and uses the same migration as Step 3.
+
+```bash
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py prior-compensation --json --passenger "<name>" --airline "<code>"
+```
+
+On exit `0`, report both `credits` (active instruments, including transferable
+credits) and `deposits` (grants received by the matching passenger) under the
+returned filters. Only two empty lists on success mean there are no matches.
+Finish here.
+
+On failure, go to Step 11. Exit `3` can reach Step 2 once with the user's choice.
+Exit `4` means the store path is unusable. Exit `5` means the store has damaged section
+boundaries or unconsumable records, even outside the requested filters.
+Do not fall back to partial results.

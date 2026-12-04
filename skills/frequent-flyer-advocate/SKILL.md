@@ -134,25 +134,20 @@ missing or self-contradictory and its answer changes the letter.
 
 ## Step 4 — Check Prior Compensation History
 
-Once you know the passenger name and airline, make two separate invocations, filtered to that
-passenger and airline:
+Once you know the passenger name and airline, pass each as a single argument:
 
-Open the sibling skill at `skills/using-travel-credits/SKILL.md` from the project
-root and follow its routing and migration steps for both actions:
+```bash
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py prior-compensation --json --passenger "<name>" --airline "<code>"
+```
 
-1. Run its **list** action for instruments the passenger still holds.
-2. Run its **compensation-history** action for miles and points the airline already
-   granted for past failures. These never appear in the list.
+This owner-operated command checks readiness, migrates, and checks the whole store before
+returning either list. On exit `0`, note both lists as private intake evidence: `credits`
+are active instruments (a transferable credit is not proof the passenger was paid), and
+`deposits` are miles or points already granted. Use relevant matches as escalation leverage.
+Only a successful result with both counts zero means no matches under those filters.
 
-Both are required. The list alone is not a prior-compensation check.
-
-Never read the store with a direct `credits-tracker.py` call here. A direct read skips records
-not yet migrated to the current shape and reports zero, and a zero from this step is recorded as
-evidence of no prior compensation. Reaching the store through the owner skill is what makes a
-zero mean zero.
-
-Note both results in your research documentation. If either is non-empty, use it as escalation
-leverage. If the skill reports the store missing or unreadable, note that and continue.
+On any nonzero exit, note that prior-compensation history was unavailable. Do not infer
+no prior compensation or fall back to a separate tracker read.
 
 Proceed immediately to Step 5.
 

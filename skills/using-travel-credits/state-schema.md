@@ -62,8 +62,8 @@ The heading and `Schema version` are always written. Every other field is writte
 
 | Skill | Role | Operations |
 |---|---|---|
-| `using-travel-credits` | owner, writer, reader | `status`, `link`, `init`, `migrate`, `list`, `expiring`, `check`, `history`, `add`, `update`, `use` |
-| `frequent-flyer-advocate` | writer, caller | writes granted compensation with a direct `add`; reads Active and Compensation History through this skill's list and history actions, never directly |
+| `using-travel-credits` | owner, writer, reader | `status`, `link`, `init`, `migrate`, `list`, `expiring`, `check`, `history`, `prior-compensation`, `add`, `update`, `use` |
+| `frequent-flyer-advocate` | writer, caller | writes granted compensation with a direct `add`; calls the owner's `prior-compensation` command for scoped Active and Compensation History results, never reading the artifact directly |
 | `jbaruch/jbaruch-travel-policy` | caller | reaches every operation through this skill; ships no tracker of its own since its 0.7.43 |
 
 `migrate` is the owner's alone. No other skill in this table may run it, and no other write path performs one.
@@ -106,7 +106,11 @@ The stamp is a text-level insert, not a parse-and-reformat of the whole store. R
 
 ## Migration policy
 
-Only this skill migrates, and it migrates through one explicit operation: the `migrate` subcommand, reached from Step 3.
+Only the owner's tracker operation migrates. It has two entrypoints into the same implementation: `migrate` (Step 3, with the full report) and `prior-compensation --json --passenger "<name>" --airline "<code>"` (Step 12, also callable by the advocate). The latter delegates migration to the owner, not to the calling skill.
+
+The combined command never initializes or links a store. It checks readiness first and returns exit `3` for a missing store or `4` for an invalid store path. An inventory file may be created inside an already-ready directory under the existing read contract. Damaged section boundaries return exit `5` with `invalid_section_boundaries` before migration and neither list. A legacy store with no Compensation History section is valid. If any record in Active, Archive, or Compensation History is unconsumable after migration, it returns exit `5` with `unconsumable`, `skipped_newer`, and `unreadable` counts and neither list. Completed upgrades are not rolled back. No record-level migration report is exposed by this entrypoint.
+
+On success, the command returns `credits` and `deposits` from one migrated snapshot, with `credit_count`, `deposit_count`, and `filters`. The active list includes transferable credits for the airline; deposits must match the passenger. Both paths use a case-insensitive airline match and passenger substring matching for named passengers.
 
 The owner migrates what it is about to consume. Migration Policy has the owner detect an older record on read, upgrade it, and rewrite it — so the router runs Step 3 ahead of every store-touching step (4-10), not only when a user asks to migrate.
 
