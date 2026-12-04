@@ -29,3 +29,5 @@ acr install github:jbaruch/frequent-flyer-advocate
 | [complaint-patterns](rules/complaint-patterns.md) | How to use prior-complaint history (from the complaint bank) as escalation leverage. |
 
 See [CHANGELOG.md](CHANGELOG.md) for version history.
+
+When Dependabot updates the ACR publish workflow ref, update the `acr-version` input to the same commit in that PR. The reusable workflow requires both pins.

@@ -466,32 +466,28 @@ def test_every_reference_is_reachable_and_every_link_resolves():
     assert not orphans, f"reference files SKILL.md does not link to: {orphans}"
 
 
-def test_skill_invocations_use_the_plugin_mount_path():
-    # skill-authoring Script References: step bodies carry the path that resolves at the
-    # invocation site, one convention per SKILL.md. A placeholder or a bare repo-relative
-    # path fails when a consumer copies the command as written.
-    # Every loaded surface, not just SKILL.md: reference files carry invocations too, and
-    # moving a command into one must not move it out from under this guard.
+def test_skill_invocations_use_exact_bundled_script_operands():
+    # ACR rebases this literal and the documented command operands together.
+    mount = "skills/frequent-flyer-advocate/"
     skill_dir = os.path.normpath(os.path.join(HERE, ".."))
-    surfaces = [os.path.join(skill_dir, "SKILL.md")]
     references = os.path.join(skill_dir, "references")
+    surfaces = [os.path.join(skill_dir, "SKILL.md")]
     surfaces += sorted(os.path.join(references, f) for f in os.listdir(references)
                        if f.endswith(".md"))
+    expected = {
+        mount + "scripts/" + script
+        for script in ("letter-fit.py", "credits-tracker.py", "complaints-bank.py")
+    }
 
-    mount = "skills/frequent-flyer-advocate/"
-    checked = 0
+    seen = set()
     for path in surfaces:
         with open(path, encoding="utf-8") as f:
-            text = f.read()
-        assert "<this-skill-dir>" not in text, f"unresolved placeholder in {path}"
-        for line in text.split("\n"):
-            if "python3 " not in line:
-                continue
-            checked += 1
-            assert mount in line, (
-                f"invocation does not use the mount path in {os.path.basename(path)}:"
-                f"\n  {line.strip()}")
-    assert checked, "no invocations found — the guard would pass vacuously"
+            for line in f:
+                for operand in re.findall(r"\bpython3[ \t]+([^\s`]+)", line):
+                    assert operand in expected, (
+                        f"wrong Python script operand in {path}: {line.strip()}")
+                    seen.add(operand)
+    assert seen == expected, f"missing documented commands: {expected - seen}"
 
 
 def test_every_failure_mode_emits_a_structured_error_on_stdout():

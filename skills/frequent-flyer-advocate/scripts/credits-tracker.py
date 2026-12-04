@@ -85,7 +85,7 @@ def reference_date():
 # is_readable_version(). The `migrate` subcommand stamps it; no ordinary write
 # does, because migration belongs to the owner skill alone (see write_inventory()
 # and cmd_migrate()). Bump only alongside a migration in
-# skills/using-travel-credits/ — see its state-schema.md.
+# the using-travel-credits skill — see its state-schema.md.
 #
 # v2: miles and points deposits move out of Active into the Compensation History
 #     section and take the MILES / POINTS types. They never had a held-then-applied
@@ -1064,7 +1064,7 @@ def write_inventory(content):
     this script directly, so a migration here would run under a non-owner
     writer — which stateful-artifacts Migration Policy reserves to the owner
     skill. Records this writer did not touch keep whatever version they carry;
-    the next `migrate` run by skills/using-travel-credits/ upgrades them.
+    the next `migrate` run by the using-travel-credits skill upgrades them.
 
     A record this call is itself writing is stamped by format_credit(), which
     is the writer emitting its own record in the current shape, not a migration
@@ -1097,7 +1097,7 @@ def is_readable_version(credit):
     raw = credit.get("schema_version")
     if raw is None:
         print(f"WARNING: credit #{credit.get('id')} carries no schema version — skipping it. "
-              f"Run `migrate` from skills/using-travel-credits to stamp the store.",
+              "Follow the using-travel-credits skill to run `migrate` and stamp the store.",
               file=sys.stderr)
         return False
     try:
@@ -1113,8 +1113,8 @@ def is_readable_version(credit):
         return False
     if version < SCHEMA_VERSION:
         print(f"WARNING: credit #{credit.get('id')} is schema version {version}, older than "
-              f"this script's {SCHEMA_VERSION} — skipping it. Run `migrate` from "
-              f"skills/using-travel-credits to upgrade the store.", file=sys.stderr)
+              f"this script's {SCHEMA_VERSION} — skipping it. Follow the "
+              "using-travel-credits skill to run `migrate` and upgrade the store.", file=sys.stderr)
         return False
     return True
 
@@ -1693,7 +1693,7 @@ def cmd_migrate(args):
     """Bring every record in the store up to SCHEMA_VERSION.
 
     The owner skill's operation. stateful-artifacts Migration Policy reserves
-    migration to the owner (skills/using-travel-credits); no other write path
+    migration to the owner (the using-travel-credits skill); no other write path
     in this script stamps or upgrades a record it did not itself author, so a
     store written by a non-owner is upgraded the next time this runs.
 

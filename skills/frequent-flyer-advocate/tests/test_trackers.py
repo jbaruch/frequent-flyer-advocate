@@ -12,6 +12,7 @@ Also discoverable by pytest (test_* functions).
 
 import json
 import os
+import re
 import atexit
 import shutil
 import subprocess
@@ -2016,8 +2017,8 @@ def test_the_advocate_skill_reads_history_for_prior_compensation():
     with open(skill, encoding="utf-8") as fh:
         text = fh.read()
     step4 = text.split("## Step 4 —")[1].split("\n## ")[0]
-    assert 'Skill(skill: "using-travel-credits")' in step4, \
-        "Step 4 must read through the owner skill, which migrates before it reads"
+    assert f"`{_ROUTER_ENTRY}`" in step4, (
+        "Step 4 must point to the owner skill, which migrates before it reads")
     invocations = [ln for ln in step4.split("\n")
                    if "python3 " in ln and "credits-tracker.py" in ln]
     assert not invocations, (
@@ -2039,8 +2040,11 @@ def test_an_unknown_section_name_fails_loudly():
 
 # ── using-travel-credits router contract ──────────────────────────────────────
 
-ROUTER_SKILL = os.path.normpath(
-    os.path.join(HERE, "..", "..", "using-travel-credits", "SKILL.md"))
+# ACR rebases the full entry path. The router sits beside this skill both in
+# the producer checkout and after realization, with its own native directory.
+_ROUTER_ENTRY = "skills/using-travel-credits/SKILL.md"
+ROUTER_SKILL = os.path.normpath(os.path.join(
+    HERE, "..", "..", os.path.basename(os.path.dirname(_ROUTER_ENTRY)), "SKILL.md"))
 
 # Types the router must not spell out — the accepted set is the script's.
 _SCRIPT_OWNED_TYPES = ["GUC", "RUC", "ECREDIT", "PARTNER", "AMEX"]
@@ -2050,7 +2054,7 @@ def _router_invocations():
     """Every line in the router's SKILL.md that runs the tracker."""
     with open(ROUTER_SKILL, encoding="utf-8") as fh:
         lines = fh.read().split("\n")
-    return [ln for ln in lines if "credits-tracker.py" in ln and "python3 " in ln]
+    return [ln for ln in lines if re.search(r"\bpython3[ \t]+", ln)]
 
 
 def test_the_advocate_skill_does_not_restate_the_type_vocabulary():
@@ -2069,14 +2073,13 @@ def test_the_advocate_skill_does_not_restate_the_type_vocabulary():
     assert "--help" in text, "it must point at --help for the accepted set"
 
 
-def test_router_invocations_use_the_plugin_mount_path():
-    # skill-authoring Script References: one path convention per SKILL.md, and it must be
-    # the one that resolves where the skill is invoked. A consumer copies these verbatim.
-    mount = ("skills/frequent-flyer-advocate/scripts/credits-tracker.py")
+def test_router_invocations_use_the_exact_cross_skill_script_operand():
+    tracker = "skills/frequent-flyer-advocate/scripts/credits-tracker.py"
     invocations = _router_invocations()
-    assert invocations, f"no tracker invocations found in {ROUTER_SKILL}"
+    assert invocations, f"no Python invocations found in {ROUTER_SKILL}"
     for line in invocations:
-        assert mount in line, f"invocation does not use the mount path:\n  {line.strip()}"
+        operands = re.findall(r"\bpython3[ \t]+([^\s`]+)", line)
+        assert operands == [tracker], f"wrong Python script operand: {line.strip()}"
 
 
 def test_router_always_passes_json():

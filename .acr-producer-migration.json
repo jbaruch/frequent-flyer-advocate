@@ -363,7 +363,7 @@
       "mode": 420
     },
     "README.md": {
-      "digest": "sha256:5f53b88eb45a3cae642618c36084d9d070389bdebac2cd5434d3d592fb003e20",
+      "digest": "sha256:51e051a320005443957c7568152aca051c9d6a590945fadaca67ffb83967c04a",
       "mode": 420
     },
     "agent-plugin.yaml": {
@@ -479,7 +479,7 @@
       "mode": 420
     },
     "skills/frequent-flyer-advocate/SKILL.md": {
-      "digest": "sha256:f4854ab0a9565a3c4ba7b6f3c6dc9c2b19d7bda7a9ddf19035e87ade0b4cb315",
+      "digest": "sha256:391f4d5fa5c4e4cfde5a87ee52e1b513ebf3e7722c32186b631027d619f51eb6",
       "mode": 420
     },
     "skills/frequent-flyer-advocate/references/compensation.md": {
@@ -511,7 +511,7 @@
       "mode": 420
     },
     "skills/frequent-flyer-advocate/scripts/credits-tracker.py": {
-      "digest": "sha256:8b12bdca3328d4d7e664c748237d04f4e59858961942e8e4230714efb5a9081c",
+      "digest": "sha256:53dcc599b9f494174688540f6914bcabe1905a061b6c82a3c584911e512ed413",
       "mode": 420
     },
     "skills/frequent-flyer-advocate/scripts/letter-fit.py": {
@@ -519,21 +519,21 @@
       "mode": 493
     },
     "skills/frequent-flyer-advocate/tests/test_letter_fit.py": {
-      "digest": "sha256:e06847677475c322c6a7322c5870384978a6df9c6e29fa0aa993e2068f2fcb14",
+      "digest": "sha256:2907047a82e2018688c5c5825e379a8ad49b45221915d44918dccec82562a689",
       "mode": 420
     },
     "skills/frequent-flyer-advocate/tests/test_trackers.py": {
-      "digest": "sha256:13fdb1419c356e70fb9a2668f92f1da7c671b41831efa67882c06f7d8e12e8e4",
+      "digest": "sha256:f3d90437aa1e949c944f3ae4bdf4ddd412986f9e4a0a21f7f799c0d01718e434",
       "mode": 420
     },
     "skills/using-travel-credits/SKILL.md": {
-      "digest": "sha256:6d77d247f13fe9bb5c1b0720c51aa45a381871bc03bd5d8b1663df2a0c9803c4",
+      "digest": "sha256:42ef6baddb41a4c4309d57f755a287a0e0235543de55056640ea6453c7a756ab",
       "mode": 420
     },
     "skills/using-travel-credits/state-schema.md": {
-      "digest": "sha256:ca93bda7cb25d20c04381377d09dacb8c89c8e78ffe23990740804071174080f",
+      "digest": "sha256:bbb5e898727723a01d215b2a04360f6123c78fc8321d3e6e3e88c706f2603ba7",
       "mode": 420
     }
   },
-  "conversionInputSha256": "sha256:e7969a632a13567ba41bf369e5b4384dd5b020c93587763da6acfaeadf0749d0"
+  "conversionInputSha256": "sha256:851c118c2d7278a9a15645f416f11c2713729c8a72f9bb7b6df379ee860a9672"
 }

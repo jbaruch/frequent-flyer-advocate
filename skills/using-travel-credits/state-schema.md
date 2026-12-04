@@ -15,7 +15,7 @@ The store is global rather than per-project so every consumer reaches the same c
 
 `skills/using-travel-credits/` owns the artifact's shape. Shape changes originate here and nowhere else, per `coding-policy: stateful-artifacts`.
 
-`scripts/credits-tracker.py` is the implementation this skill writes through. It is not the owner; it is how the owner writes.
+`skills/frequent-flyer-advocate/scripts/credits-tracker.py` is the implementation this skill writes through. It is not the owner; it is how the owner writes.
 
 ## File structure
 

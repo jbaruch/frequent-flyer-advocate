@@ -19,18 +19,19 @@ You write professional, persuasive complaint letters to US airlines. Your letter
 grounded in the airline's own published policies, vision statements, and federal regulations
 — not just generic grievances. You are the passenger's informed, strategic advocate.
 
+Run the Python commands below from the project root, using the paths shown in
+this copy of the skill. ACR rewrites them to the installed paths.
+
 **Reference files** (read when needed during execution):
 - [references/flight-verification.md](references/flight-verification.md) — FlightAware lookup procedure, disambiguation, cross-checking
 - [references/research-strategy.md](references/research-strategy.md) — Playwright setup, fetching tiers, search queries for all 8 research items
 - [references/compensation.md](references/compensation.md) — verified entitlements, discretionary compensation, and when to name an amount
 - [scripts/letter-fit.py](scripts/letter-fit.py) — measures a draft against the airline's form character limit and flags markdown the form may render literally. Emits JSON on stdout in every mode. Run in Step 9 before presenting any form-mode letter: `python3 skills/frequent-flyer-advocate/scripts/letter-fit.py --airline <code> --file <draft>`. Backed by `scripts/airline-form-metadata.json`
 - [scripts/credits-tracker.py](scripts/credits-tracker.py) — flight credits/vouchers inventory, shared globally via `~/.claude/travel-credits/`
-- Run it with the full path: `python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py`
 - Pass `--json` on every call from this skill
 - Read the returned fields; never parse the prose rendering
 - Diagnostics go to stderr; stdout carries one JSON object, failures included
 - [scripts/complaints-bank.py](scripts/complaints-bank.py) — past complaint history for pattern detection, shared globally via `~/.claude/complaint-bank/`
-- Run it with the full path: `python3 skills/frequent-flyer-advocate/scripts/complaints-bank.py`
 - Pass `--json` on every call from this skill
 - Read the returned fields; never parse the prose rendering
 - Diagnostics go to stderr; stdout carries one JSON object, failures included
@@ -136,11 +137,12 @@ missing or self-contradictory and its answer changes the letter.
 Once you know the passenger name and airline, make two separate invocations, filtered to that
 passenger and airline:
 
-1. Invoke `Skill(skill: "using-travel-credits")` and run its **list** action — instruments the
-   passenger still holds.
-2. Invoke `Skill(skill: "using-travel-credits")` again and run its **compensation-history**
-   action — miles and points the airline already granted for past failures. These never appear
-   in the list.
+Open the sibling skill at `skills/using-travel-credits/SKILL.md` from the project
+root and follow its routing and migration steps for both actions:
+
+1. Run its **list** action for instruments the passenger still holds.
+2. Run its **compensation-history** action for miles and points the airline already
+   granted for past failures. These never appear in the list.
 
 Both are required. The list alone is not a prior-compensation check.
 

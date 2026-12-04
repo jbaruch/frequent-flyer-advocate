@@ -52,11 +52,8 @@ skills/using-travel-credits/state-schema.md
 
 Never hand-edit `inventory.md`. Every write goes through the script.
 
-Run the script as `python3 <path>`. From a consumer repo:
-
-```text
-skills/frequent-flyer-advocate/scripts/credits-tracker.py
-```
+Run the commands below from the project root. The tracker is bundled with the
+sibling advocate skill, and ACR rewrites its path in the commands at realization.
 
 Always pass `--json`. Every subcommand then emits exactly one object on stdout
 and nothing else — bootstrap narration and warnings go to stderr. Read fields
