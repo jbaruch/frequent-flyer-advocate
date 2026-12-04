@@ -42,8 +42,8 @@ Explicit chains:
 - Every other Step 11 branch finishes without chaining
 
 This skill is the owner of the inventory artifact. Shape changes to the store
-belong to it and to no other skill, and Step 3 is the only place a migration
-runs. The record shape, the writer/reader contract, and the migration policy
+belong to it and to no other skill. In this router, migration runs only in
+Step 3. The record shape, the writer/reader contract, and the migration policy
 are documented beside it:
 
 ```text
@@ -52,11 +52,8 @@ skills/using-travel-credits/state-schema.md
 
 Never hand-edit `inventory.md`. Every write goes through the script.
 
-Run the script as `python3 <path>`. From a consumer repo:
-
-```text
-.tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py
-```
+Run the commands below from the project root. The tracker is bundled with the
+sibling advocate skill, and ACR rewrites its path in the commands at realization.
 
 Always pass `--json`. Every subcommand then emits exactly one object on stdout
 and nothing else — bootstrap narration and warnings go to stderr. Read fields
@@ -73,7 +70,7 @@ the script's — `--help` on the script and on each subcommand.
 script refuses to run rather than create a second inventory beside the real one.
 
 ```bash
-python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py status --json
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py status --json
 ```
 
 Branch on the exit code, never on the printed wording:
@@ -89,7 +86,7 @@ Reached from Step 11 after an exit `3`, with the user's choice already made.
 Never pick the choice for them.
 
 ```bash
-python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py link --json --path "<dir>"
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py link --json --path "<dir>"
 ```
 
 `link` adopts an inventory that already exists, including one in cloud storage.
@@ -107,7 +104,7 @@ did not take is reported, never retried.
 Needs a ready store: run Step 1 first if readiness is unknown.
 
 ```bash
-python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py migrate --json
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py migrate --json
 ```
 
 This skill owns the record shape, so it upgrades records before consuming them
@@ -147,7 +144,7 @@ design, and every later command omits them.
 Run Step 3 first — the owner migrates the store before it reads or writes it.
 
 ```bash
-python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py list --json
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py list --json
 ```
 
 Lists active credits only. Narrow with `--passenger`, `--airline`, or `--brand`.
@@ -160,7 +157,7 @@ Finish here.
 Run Step 3 first — the owner migrates the store before it reads or writes it.
 
 ```bash
-python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py expiring --json
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py expiring --json
 ```
 
 The window is the script's default, echoed back as `window_days`. Pass `--days`
@@ -175,7 +172,7 @@ a deadline — never fold them into the urgent set. Finish here.
 Run Step 3 first — the owner migrates the store before it reads or writes it.
 
 ```bash
-python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py check --json --scenario "<itinerary description>" --passengers "Name One,Name Two"
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py check --json --scenario "<itinerary description>" --passengers "Name One,Name Two"
 ```
 
 `--passengers` is one comma-separated string, not repeated flags and not
@@ -192,7 +189,7 @@ callout, never merged into `matches`. Finish here.
 Run Step 3 first — the owner migrates the store before it reads or writes it.
 
 ```bash
-python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py history --json
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py history --json
 ```
 
 Deposited compensation: miles and points an airline or hotel granted for a
@@ -212,7 +209,7 @@ Run Step 3 first — the owner migrates the store before it reads or writes it.
 `--type`, `--description`, and `--value` are the required flags:
 
 ```bash
-python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py add --json --type <TYPE> --description "..." --value <amount>
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py add --json --type <TYPE> --description "..." --value <amount>
 ```
 
 Everything else is optional — add `--passenger`, `--expiry`, `--airline`,
@@ -236,7 +233,7 @@ confirms they hold it, never from an alert or a promise. Finish here.
 Run Step 3 first — the owner migrates the store before it reads or writes it.
 
 ```bash
-python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py update --json --id <N> --expiry <date> --confirmation "..."
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py update --json --id <N> --expiry <date> --confirmation "..."
 ```
 
 For details that arrive after the credit was logged — an expiry, a voucher number, a
@@ -265,7 +262,7 @@ Finish here.
 Run Step 3 first — the owner migrates the store before it reads or writes it.
 
 ```bash
-python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py use --json --id <N> --note "<what it was applied to>"
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py use --json --id <N> --note "<what it was applied to>"
 ```
 
 Marking used moves the row to the archive with a used date. The record survives

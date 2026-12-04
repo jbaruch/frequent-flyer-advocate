@@ -19,18 +19,19 @@ You write professional, persuasive complaint letters to US airlines. Your letter
 grounded in the airline's own published policies, vision statements, and federal regulations
 — not just generic grievances. You are the passenger's informed, strategic advocate.
 
+Run the Python commands below from the project root, using the paths shown in
+this copy of the skill. ACR rewrites them to the installed paths.
+
 **Reference files** (read when needed during execution):
 - [references/flight-verification.md](references/flight-verification.md) — FlightAware lookup procedure, disambiguation, cross-checking
 - [references/research-strategy.md](references/research-strategy.md) — Playwright setup, fetching tiers, search queries for all 8 research items
 - [references/compensation.md](references/compensation.md) — verified entitlements, discretionary compensation, and when to name an amount
-- [scripts/letter-fit.py](scripts/letter-fit.py) — measures a draft against the airline's form character limit and flags markdown the form may render literally. Emits JSON on stdout in every mode. Run in Step 9 before presenting any form-mode letter: `python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/letter-fit.py --airline <code> --file <draft>`. Backed by `scripts/airline-form-metadata.json`
+- [scripts/letter-fit.py](scripts/letter-fit.py) — measures a draft against the airline's form character limit and flags markdown the form may render literally. Emits JSON on stdout in every mode. Run in Step 9 before presenting any form-mode letter: `python3 skills/frequent-flyer-advocate/scripts/letter-fit.py --airline <code> --file <draft>`. Backed by `scripts/airline-form-metadata.json`
 - [scripts/credits-tracker.py](scripts/credits-tracker.py) — flight credits/vouchers inventory, shared globally via `~/.claude/travel-credits/`
-- Run it with the full path: `python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py`
 - Pass `--json` on every call from this skill
 - Read the returned fields; never parse the prose rendering
 - Diagnostics go to stderr; stdout carries one JSON object, failures included
 - [scripts/complaints-bank.py](scripts/complaints-bank.py) — past complaint history for pattern detection, shared globally via `~/.claude/complaint-bank/`
-- Run it with the full path: `python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/complaints-bank.py`
 - Pass `--json` on every call from this skill
 - Read the returned fields; never parse the prose rendering
 - Diagnostics go to stderr; stdout carries one JSON object, failures included
@@ -57,7 +58,7 @@ Once both stores report ready, proceed immediately to Step 2.
 ## Step 2 — Resolve Pending Complaints
 
 Run:
-`python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/complaints-bank.py pending --json`
+`python3 skills/frequent-flyer-advocate/scripts/complaints-bank.py pending --json`
 The response carries `pending` (each complaint's fields) and `count`. A `count` of 0 is a
 valid answer, not a failure. If there are pending complaints, ask the user about each one:
 "Last time we filed a complaint about [flight] on [date] — did you hear back?" Record the
@@ -89,7 +90,7 @@ long questionnaire. Listen, then ask targeted follow-ups based on what's missing
 
 ### Find the submission destination before drafting
 
-Run `python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/letter-fit.py --airline <code> --info`
+Run `python3 skills/frequent-flyer-advocate/scripts/letter-fit.py --airline <code> --info`
 for recorded channels and notes. Follow item 8 in
 [references/research-strategy.md](references/research-strategy.md). Record the
 verified destination and its source. For a form, keep the limit and fields supplied
@@ -133,24 +134,20 @@ missing or self-contradictory and its answer changes the letter.
 
 ## Step 4 — Check Prior Compensation History
 
-Once you know the passenger name and airline, make two separate invocations, filtered to that
-passenger and airline:
+Once you know the passenger name and airline, pass each as a single argument:
 
-1. Invoke `Skill(skill: "using-travel-credits")` and run its **list** action — instruments the
-   passenger still holds.
-2. Invoke `Skill(skill: "using-travel-credits")` again and run its **compensation-history**
-   action — miles and points the airline already granted for past failures. These never appear
-   in the list.
+```bash
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py prior-compensation --json --passenger "<name>" --airline "<code>"
+```
 
-Both are required. The list alone is not a prior-compensation check.
+This owner-operated command checks readiness, migrates, and checks the whole store before
+returning either list. On exit `0`, note both lists as private intake evidence: `credits`
+are active instruments (a transferable credit is not proof the passenger was paid), and
+`deposits` are miles or points already granted. Use relevant matches as escalation leverage.
+Only a successful result with both counts zero means no matches under those filters.
 
-Never read the store with a direct `credits-tracker.py` call here. A direct read skips records
-not yet migrated to the current shape and reports zero, and a zero from this step is recorded as
-evidence of no prior compensation. Reaching the store through the owner skill is what makes a
-zero mean zero.
-
-Note both results in your research documentation. If either is non-empty, use it as escalation
-leverage. If the skill reports the store missing or unreadable, note that and continue.
+On any nonzero exit, note that prior-compensation history was unavailable. Do not infer
+no prior compensation or fall back to a separate tracker read.
 
 Proceed immediately to Step 5.
 
@@ -159,7 +156,7 @@ Proceed immediately to Step 5.
 ## Step 5 — Check Complaint History
 
 Run:
-`python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/complaints-bank.py check --json --airline <code> --passenger <name>`
+`python3 skills/frequent-flyer-advocate/scripts/complaints-bank.py check --json --airline <code> --passenger <name>`
 The response carries `count`, `matches`, `category_patterns` and `secondary_patterns` (the
 groups of 2+ the script already judged), `resolutions`, `denied_count`, and `recurring`.
 Read those fields rather than recounting. Note the result in your research documentation,
@@ -241,7 +238,7 @@ Form mode only. Write the exact text intended for the message field to a file an
 measure it. Keep any field labels, source notes, and fit report outside that text:
 
 ```bash
-python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/letter-fit.py --airline <code> --file <draft-path>
+python3 skills/frequent-flyer-advocate/scripts/letter-fit.py --airline <code> --file <draft-path>
 # pass --limit <N> whenever Step 3 got a live limit, recorded airline or not
 ```
 
@@ -272,8 +269,8 @@ Two different numbers can come back from a live form. Keep them apart:
 - The **counter reading** is what the form measured *this draft* at. It is calibration
   evidence for the counting method. Never pass it to `--limit`.
 
-Neither belongs in the installed plugin's metadata — `tessl install` overwrites it and the
-observation is lost. Route them instead:
+Neither belongs in the installed plugin's metadata. The package manages that copy,
+so local edits are not a durable record. Route them instead:
 
 - **This session** — the user reports the form's maximum: rerun with `--limit <max>`.
 - **Every later session** — tell the user both numbers are worth upstreaming to
@@ -306,7 +303,7 @@ After presenting the letter, provide actionable next steps:
 - If Step 7 research turns up a channel change the metadata doesn't record, state it in the
   escalation guidance and tell the user it is worth upstreaming to
   `jbaruch/frequent-flyer-advocate` as a `channel_notes` update. Do not edit the installed
-  plugin's copy — `tessl install` overwrites it.
+  copy. The package manages it, so local edits are not a durable record.
 
 **When to file a DOT complaint (airconsumer.dot.gov):**
 - **File IMMEDIATELY, in parallel with the complaint letter** for: denied boarding (this is
@@ -334,13 +331,13 @@ Step 11.
 ## Step 11 — File the Complaint to the Bank
 
 After the letter is finalized, always file it:
-`python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/complaints-bank.py file --json --airline <code> --flight <flight> --flight-date <YYYY-MM-DD> --route <ORIG-DEST> --passenger <name> --category <CAT> --severity <SEV> --summary "<1-2 sentences>" --outcome "<what was requested>"`
+`python3 skills/frequent-flyer-advocate/scripts/complaints-bank.py file --json --airline <code> --flight <flight> --flight-date <YYYY-MM-DD> --route <ORIG-DEST> --passenger <name> --category <CAT> --severity <SEV> --summary "<1-2 sentences>" --outcome "<what was requested>"`
 
 If the user returns with a compensation outcome, log it in both systems.
 
 Read `--help` for the accepted `--type` set and pick by what the airline actually gave. Never infer a type from what an abbreviation looks like it spells.
 
-`python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py add --json --type <TYPE> --description "..." --value <amount> --passenger "..." --airline <code> --expiry <date> --restrictions "..."`
+`python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py add --json --type <TYPE> --description "..." --value <amount> --passenger "..." --airline <code> --expiry <date> --restrictions "..."`
 Returns `{"added": {…the stored record…}, "days_to_expiry": <int|null>}`. Every failure exits non-zero and writes nothing:
 
 - `{"error": "invalid_expiry", …}` — re-ask for the date rather than retrying.
@@ -350,6 +347,6 @@ Returns `{"added": {…the stored record…}, "days_to_expiry": <int|null>}`. Ev
 
 Read the replacement out of the payload rather than guessing at it.
 
-`python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/complaints-bank.py resolve --json --id <id> --resolution <RESOLVED|PARTIAL|DENIED> --note "<what they got>"`
+`python3 skills/frequent-flyer-advocate/scripts/complaints-bank.py resolve --json --id <id> --resolution <RESOLVED|PARTIAL|DENIED> --note "<what they got>"`
 
 Finish here.

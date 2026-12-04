@@ -12,11 +12,13 @@ Also discoverable by pytest (test_* functions).
 
 import json
 import os
+import re
 import atexit
 import shutil
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 # Track every temp dir we create and remove them on exit, so repeated local/CI runs
 # don't leak directories under the system temp dir.
@@ -2005,25 +2007,278 @@ def test_migration_adds_the_compensation_section_to_an_older_store():
     assert "Canceled BNA-JFK" in after, "untouched records must survive the section append"
 
 
-def test_the_advocate_skill_reads_history_for_prior_compensation():
-    """Step 4's prior-compensation check must reach deposits, not only Active.
+def test_only_advocate_invokes_the_internal_prior_compensation_command():
+    tracker = "skills/frequent-flyer-advocate/scripts/credits-tracker.py"
+    advocate = Path(HERE).parent / "SKILL.md"
+    step4 = advocate.read_text().split("## Step 4 —")[1].split("\n## ")[0]
+    router = Path(ROUTER_SKILL).read_text()
+    arguments = 'prior-compensation --json --passenger "<name>" --airline "<code>"'
+    invocations = [ln for ln in step4.splitlines() if re.search(r"\bpython3[ \t]+", ln)]
+    assert len(invocations) == 1
+    invocation = re.fullmatch(r"python3 ([^\s`]+) (.*)", invocations[0])
+    assert invocation is not None
+    assert invocation.group(1) == tracker
+    assert invocation.group(2) == arguments
+    assert "Skill(" not in step4 and "SKILL.md" not in step4
+    assert "fall back" in step4
+    assert "both counts zero" in step4 and "nonzero exit" in step4
+    assert "Proceed immediately to Step 5." in step4
+    assert "Step 12" not in router
+    assert all("prior-compensation" not in line for line in _router_invocations())
 
-    Deposits leave Active in v2, so a Step 4 that ran `list` alone would report "no
-    prior compensation" for a passenger the airline has already paid off — throwing
-    away the strongest leverage the letter has.
-    """
-    skill = os.path.normpath(os.path.join(HERE, "..", "SKILL.md"))
-    with open(skill, encoding="utf-8") as fh:
-        text = fh.read()
-    step4 = text.split("## Step 4 —")[1].split("\n## ")[0]
-    assert 'Skill(skill: "using-travel-credits")' in step4, \
-        "Step 4 must read through the owner skill, which migrates before it reads"
-    invocations = [ln for ln in step4.split("\n")
-                   if "python3 " in ln and "credits-tracker.py" in ln]
-    assert not invocations, (
-        "a direct read here is a non-owner read: un-migrated records are skipped and the "
-        f"count: 0 gets recorded as evidence of no prior compensation — {invocations}")
-    assert "history" in step4, "it must reach deposits, not only the active list"
+
+_PRIOR = ["prior-compensation", "--json"]
+_SCOPE = ["--passenger", "test pilot", "--airline", "dl"]
+
+
+def test_prior_compensation_preserves_readiness_contract():
+    for kind, code in (("missing", 3), ("file", 4), ("dangling", 4),
+                       ("file-link", 4), ("directory", 0), ("directory-link", 0)):
+        home = fresh_home()
+        store = Path(store_path(home, "travel-credits"))
+        store.parent.mkdir()
+        target = Path(home) / "synthetic-target"
+        if kind == "file":
+            store.write_text("leave intact")
+        elif kind == "directory":
+            store.mkdir()
+        elif kind.endswith("-link") or kind == "dangling":
+            if kind == "file-link":
+                target.write_text("leave intact")
+            elif kind == "directory-link":
+                target.mkdir()
+            store.symlink_to(target)
+        r = run(CREDITS, _PRIOR + _SCOPE, home)
+        assert r.returncode == code, (kind, r)
+        payload = _json_out(r)
+        assert str(store) not in r.stdout + r.stderr
+        assert str(target) not in r.stdout + r.stderr
+        if code:
+            assert payload == {"error": "store_missing" if code == 3 else "store_invalid"}
+            assert ("link an existing store" if code == 3 else "repair the store location") in r.stderr
+            if kind == "missing":
+                assert not os.path.lexists(store)
+            elif kind == "file":
+                assert store.read_text() == "leave intact"
+            else:
+                assert store.readlink() == target
+                if kind == "file-link":
+                    assert target.read_text() == "leave intact"
+                else:
+                    assert not target.exists()
+        else:
+            assert not r.stderr
+            assert payload["credits"] == payload["deposits"] == []
+            assert (store / "inventory.md").is_file()
+
+
+def test_prior_compensation_validates_arguments_before_store_access():
+    home = fresh_home()
+    store = Path(store_path(home, "travel-credits"))
+    store.mkdir(parents=True)
+    for filters, today in (([], FROZEN_TODAY), (_SCOPE[:2], FROZEN_TODAY),
+                           (_SCOPE[2:], FROZEN_TODAY),
+                           (["--passenger", " ", "--airline", "DL"], FROZEN_TODAY),
+                           (["--passenger", "Test Pilot", "--airline", " "], FROZEN_TODAY),
+                           (_SCOPE, "not a date")):
+        r = run(CREDITS, _PRIOR + filters, home, today=today)
+        assert r.returncode == 2, r
+        assert "error" in _json_out(r)
+        assert r.stderr
+        if filters and any(not value.strip() for value in filters):
+            assert "Provide nonblank passenger and airline filters." in r.stderr
+        assert not (store / "inventory.md").exists()
+
+
+def test_prior_compensation_does_not_expose_an_unreadable_inventory_path():
+    home = fresh_home()
+    inventory = Path(store_path(home, "travel-credits")) / "inventory.md"
+    inventory.mkdir(parents=True)
+    r = run(CREDITS, _PRIOR + _SCOPE, home)
+    assert r.returncode == 1, r
+    assert _json_out(r) == {"error": "store_unavailable"}
+    assert "Check that the inventory is readable" in r.stderr
+    assert str(inventory) not in r.stdout + r.stderr
+    assert inventory.is_dir()
+
+
+def _prior_row(row_id, kind="ECREDIT", value="50", passenger="Test Pilot",
+               airline="DL", version=CURRENT_SCHEMA, extra=""):
+    return (f"### #{row_id} — [{kind}] Synthetic instrument\n{vline(version)}\n"
+            f"- **Value**: {value}\n- **Passenger**: {passenger}\n"
+            f"- **Airline**: {airline}\n{extra}")
+
+
+def _prior_inventory(home, **sections):
+    tracker = _load_tracker()
+    content = tracker.EMPTY_INVENTORY
+    for name, rows in sections.items():
+        start, _ = tracker.section_markers(name)
+        offset = content.index("\n", content.index(start)) + 1
+        content = content[:offset] + "\n" + "\n".join(rows) + "\n" + content[offset:]
+    inventory = Path(store_path(home, "travel-credits")) / "inventory.md"
+    inventory.parent.mkdir(parents=True)
+    inventory.write_text(content)
+    return inventory
+
+
+def test_prior_compensation_migrates_once_and_matches_standalone_views():
+    home, explicit_home = fresh_home(), fresh_home()
+    sections = dict(
+        active=[
+            _prior_row(1, version=1, extra="- **Expiry**: 2026-03-10\n"),
+            _prior_row(2, kind="GIFT", passenger=""),
+            _prior_row(3, kind="COMP", value="500 miles", version=1,
+                       extra="- **Unknown field**: keep this\n"),
+            _prior_row(4, kind="COMP", value="1 certificate", version=1),
+            _prior_row(5, passenger="Other Pilot"),
+            _prior_row(6, airline="AA"),
+            _prior_row(7, passenger="Credit Only"),
+        ],
+        archive=[
+            _prior_row(8, kind="COMP", value="600 miles", version=1,
+                       extra="- **Used note**: synthetic redemption\n"),
+            _prior_row(9),
+        ],
+        compensation=[
+            _prior_row(10, kind="POINTS", value="1000 points"),
+            _prior_row(11, kind="POINTS", value="1000 points", passenger="Other Pilot"),
+            _prior_row(12, kind="MILES", value="400 miles", passenger="Deposit Only",
+                       airline="UA"),
+            _prior_row(13, kind="MILES", value="400 miles", passenger=""),
+            _prior_row(14, kind="MILES", value="400 miles", airline="AA"),
+        ],
+    )
+    inventory = _prior_inventory(home, **sections)
+    explicit = _prior_inventory(explicit_home, **sections)
+    report = _json_out(run(CREDITS, ["migrate", "--json"], explicit_home))
+    assert [row["id"] for row in report["deposits_relocated"]] == [3]
+    assert report["archived_deposits_relocated"][0]["dropped_used_state"] == {
+        "Used note": "synthetic redemption"}
+
+    r = run(CREDITS, _PRIOR + _SCOPE, home)
+    assert r.returncode == 0 and not r.stderr, r
+    result = _json_out(r)
+    assert set(result) == {"filters", "credits", "deposits", "credit_count", "deposit_count"}
+    assert result["filters"] == {"passenger": "test pilot", "airline": "dl"}
+    assert result["credits"] == _json_out(run(CREDITS, ["list", "--json"] + _SCOPE, home))["credits"]
+    assert result["deposits"] == _json_out(run(CREDITS, ["history", "--json"] + _SCOPE, home))["deposits"]
+    assert [row["id"] for row in result["credits"]] == [1, 2, 4]
+    assert {row["id"] for row in result["deposits"]} == {3, 8, 10}
+    assert result["credit_count"] == result["deposit_count"] == 3
+    assert result["credits"][0]["days_left"] == 9
+    assert result["credits"][2]["type"] == "COMPANION"
+    assert "keep this" in inventory.read_text()
+    migrated = inventory.read_bytes()
+    assert migrated == explicit.read_bytes()
+    assert _json_out(run(CREDITS, _PRIOR + _SCOPE, home)) == result
+    assert inventory.read_bytes() == migrated
+
+    for passenger, airline, credits, deposits in (
+        ("Credit Only", "DL", [2, 7], []),
+        ("Deposit Only", "UA", [], [12]),
+        ("No Matches", "WN", [], []),
+    ):
+        result = _json_out(run(CREDITS, _PRIOR + ["--passenger", passenger, "--airline", airline], home))
+        assert [row["id"] for row in result["credits"]] == credits
+        assert [row["id"] for row in result["deposits"]] == deposits
+        assert result["credit_count"] == len(credits)
+        assert result["deposit_count"] == len(deposits)
+
+
+def test_prior_compensation_refuses_unconsumable_rows_in_any_section():
+    for section in ("active", "archive", "compensation"):
+        for issue, bad, newer, unreadable in (
+            ("newer", _prior_row(987, version=CURRENT_SCHEMA + 1, airline="private"),
+             1, 0),
+            ("version", _prior_row(987, version="private-version", airline="private"),
+             0, 1),
+            ("heading", f"### #987 private heading\n{vline(CURRENT_SCHEMA)}\n", 0, 0),
+        ):
+            home = fresh_home()
+            sections = {"active": [_prior_row(1, version=1)]}
+            # A valid heading immediately before the malformed one is important:
+            # the old parser could count the preceding row again at end of block.
+            sections.setdefault(section, []).extend([_prior_row(2), bad])
+            inventory = _prior_inventory(home, **sections)
+            r = run(CREDITS, _PRIOR + _SCOPE, home)
+            assert r.returncode == 5, (section, issue, r)
+            assert _json_out(r) == {"error": "unconsumable_records", "unconsumable": 1,
+                                    "skipped_newer": newer, "unreadable": unreadable}
+            assert "Update the tracker for newer records" in r.stderr
+            output = r.stdout + r.stderr
+            for secret in (str(inventory), "private", "987", "Synthetic instrument"):
+                assert secret not in output
+            after = inventory.read_text()
+            assert bad in after and vline(1) not in after
+
+
+def test_prior_compensation_refuses_damaged_sections_before_migrating():
+    tracker = _load_tracker()
+    home = fresh_home()
+    inventory = _prior_inventory(
+        home, active=[_prior_row(1, version=1)],
+        archive=[_prior_row(2)],
+        compensation=[_prior_row(3, kind="MILES", value="100 miles")],
+    )
+    original = inventory.read_text()
+    for section, (start, end) in tracker.SECTION_MARKERS.items():
+        for damaged in (
+            original.replace(start, "<!-- BROKEN_START"),
+            original.replace(end, "<!-- BROKEN_END"),
+            original.replace(start, "<!-- BROKEN_START").replace(end, "<!-- BROKEN_END"),
+            original.replace(start, "<!-- SWAP", 1).replace(end, start, 1)
+                .replace("<!-- SWAP", end, 1),
+            original.replace(start, start + " -->\n" + start, 1),
+        ):
+            inventory.write_text(damaged)
+            r = run(CREDITS, _PRIOR + _SCOPE, home)
+            assert r.returncode == 5, (section, r)
+            assert _json_out(r) == {"error": "invalid_section_boundaries"}
+            assert "repair the inventory section boundaries" in r.stderr
+            assert str(inventory) not in r.stdout + r.stderr
+            assert inventory.read_text() == damaged
+
+
+def test_prior_compensation_refuses_end_marker_that_splits_a_record():
+    tracker = _load_tracker()
+    home = fresh_home()
+    inventory = _prior_inventory(home, active=[_prior_row(1)])
+    original = inventory.read_text()
+    _, end = tracker.section_markers("active")
+    end_line = next(line for line in original.splitlines(keepends=True)
+                    if line.startswith(end))
+    airline = "- **Airline**: DL\n"
+    damaged = original.replace(end_line, "", 1).replace(airline, end_line + airline, 1)
+    inventory.write_text(damaged)
+
+    r = run(CREDITS, _PRIOR + _SCOPE, home)
+    assert r.returncode == 5, r
+    assert _json_out(r) == {"error": "invalid_section_boundaries"}
+    assert "repair the inventory section boundaries" in r.stderr
+    assert "Synthetic instrument" not in r.stdout + r.stderr
+    assert inventory.read_text() == damaged
+
+
+def test_prior_compensation_accepts_legacy_store_without_history():
+    tracker = _load_tracker()
+    for rows, deposits in (([_prior_row(1)], []),
+                           ([_prior_row(1), _prior_row(2, kind="COMP",
+                                                     value="100 miles", version=1)], [2])):
+        home = fresh_home()
+        inventory = _prior_inventory(home, active=rows)
+        legacy = inventory.read_text().split(tracker.COMPENSATION_HEADING)[0]
+        inventory.write_text(legacy)
+
+        r = run(CREDITS, _PRIOR + _SCOPE, home)
+        assert r.returncode == 0 and not r.stderr, r
+        result = _json_out(r)
+        assert [row["id"] for row in result["credits"]] == [1]
+        assert [row["id"] for row in result["deposits"]] == deposits
+        if deposits:
+            assert tracker.COMPENSATION_HEADING in inventory.read_text()
+        else:
+            assert inventory.read_text() == legacy
 
 
 def test_an_unknown_section_name_fails_loudly():
@@ -2039,8 +2294,11 @@ def test_an_unknown_section_name_fails_loudly():
 
 # ── using-travel-credits router contract ──────────────────────────────────────
 
-ROUTER_SKILL = os.path.normpath(
-    os.path.join(HERE, "..", "..", "using-travel-credits", "SKILL.md"))
+# ACR rebases the full entry path. The router sits beside this skill both in
+# the producer checkout and after realization, with its own native directory.
+_ROUTER_ENTRY = "skills/using-travel-credits/SKILL.md"
+ROUTER_SKILL = os.path.normpath(os.path.join(
+    HERE, "..", "..", os.path.basename(os.path.dirname(_ROUTER_ENTRY)), "SKILL.md"))
 
 # Types the router must not spell out — the accepted set is the script's.
 _SCRIPT_OWNED_TYPES = ["GUC", "RUC", "ECREDIT", "PARTNER", "AMEX"]
@@ -2050,7 +2308,7 @@ def _router_invocations():
     """Every line in the router's SKILL.md that runs the tracker."""
     with open(ROUTER_SKILL, encoding="utf-8") as fh:
         lines = fh.read().split("\n")
-    return [ln for ln in lines if "credits-tracker.py" in ln and "python3 " in ln]
+    return [ln for ln in lines if re.search(r"\bpython3[ \t]+", ln)]
 
 
 def test_the_advocate_skill_does_not_restate_the_type_vocabulary():
@@ -2069,15 +2327,13 @@ def test_the_advocate_skill_does_not_restate_the_type_vocabulary():
     assert "--help" in text, "it must point at --help for the accepted set"
 
 
-def test_router_invocations_use_the_plugin_mount_path():
-    # skill-authoring Script References: one path convention per SKILL.md, and it must be
-    # the one that resolves where the skill is invoked. A consumer copies these verbatim.
-    mount = (".tessl/plugins/jbaruch/frequent-flyer-advocate"
-             "/skills/frequent-flyer-advocate/scripts/credits-tracker.py")
+def test_router_invocations_use_the_exact_cross_skill_script_operand():
+    tracker = "skills/frequent-flyer-advocate/scripts/credits-tracker.py"
     invocations = _router_invocations()
-    assert invocations, f"no tracker invocations found in {ROUTER_SKILL}"
+    assert invocations, f"no Python invocations found in {ROUTER_SKILL}"
     for line in invocations:
-        assert mount in line, f"invocation does not use the mount path:\n  {line.strip()}"
+        operands = re.findall(r"\bpython3[ \t]+([^\s`]+)", line)
+        assert operands == [tracker], f"wrong Python script operand: {line.strip()}"
 
 
 def test_router_always_passes_json():

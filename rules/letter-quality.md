@@ -5,6 +5,10 @@ description: >
   Letter quality constraints for complaint letters, including the web-form variant and its
   character-count verification.
 ---
+Apply this rule only under the following condition.
+
+when writing, drafting, constructing, or compressing a complaint letter to an airline
+
 
 # Letter Quality Requirements
 

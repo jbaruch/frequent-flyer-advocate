@@ -4,6 +4,10 @@ applyTo: "skills/frequent-flyer-advocate/** — when prior complaints exist for 
 description: >
   Constraints on referencing complaint history in letters.
 ---
+Apply this rule only under the following condition.
+
+when prior complaints exist for the same airline and the skill is deciding whether to reference them
+
 
 # Complaint Pattern Usage
 

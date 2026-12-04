@@ -49,6 +49,7 @@ import os
 import re
 import sys
 from datetime import datetime, timedelta
+from typing import NoReturn
 
 CREDITS_DIR = os.path.join(os.path.expanduser("~"), ".claude", "travel-credits")
 INVENTORY_PATH = os.path.join(CREDITS_DIR, "inventory.md")
@@ -85,7 +86,7 @@ def reference_date():
 # is_readable_version(). The `migrate` subcommand stamps it; no ordinary write
 # does, because migration belongs to the owner skill alone (see write_inventory()
 # and cmd_migrate()). Bump only alongside a migration in
-# skills/using-travel-credits — see its state-schema.md.
+# the using-travel-credits skill — see its state-schema.md.
 #
 # v2: miles and points deposits move out of Active into the Compensation History
 #     section and take the MILES / POINTS types. They never had a held-then-applied
@@ -812,7 +813,7 @@ def stamp_schema_version(content):
     whole store would drop any field the current formatter does not know and
     rewrite untouched records, so a migration would risk more than it fixes.
 
-    Reached only from cmd_migrate(). Migration is the owner skill's operation and
+    Reached only from migrate_store(). Migration is the owner skill's operation and
     no other write path may perform it — see write_inventory().
 
     Returns (migrated_text, stats).
@@ -1057,6 +1058,40 @@ def count_record_headings(content):
     return total
 
 
+def has_complete_sections(content):
+    """Check the boundaries before migration can rewrite or append a section."""
+    ranges = []
+    for section, (start_marker, end_marker) in SECTION_MARKERS.items():
+        start, end = content.find(start_marker), content.find(end_marker)
+        if section == "compensation" and start == end == -1:
+            # A legacy store has neither markers nor a history heading.
+            if not re.search(r"^\s*## Compensation History\b", content, re.MULTILINE):
+                continue
+        if start < 0 or end < 0 or start >= end:
+            return False
+        for marker in (start_marker, end_marker):
+            if content.count(marker) != 1 or not re.search(
+                rf"^{re.escape(marker)}\b[^\n]*-->[ \t]*$", content, re.MULTILINE
+            ):
+                return False
+        if content.index("\n", start) >= end:
+            return False
+        ranges.append((start, end))
+    ordered = sorted(ranges)
+    if any(end >= next_start for (_, end), (next_start, _) in zip(ordered, ordered[1:])):
+        return False
+    # Headings and fields outside the blocks would be silently dropped. An intact
+    # end marker can leave the heading inside while cutting off matching fields.
+    previous_end = 0
+    for start, end in [*ordered, (len(content), len(content))]:
+        for line in content[previous_end:start].split("\n"):
+            line = line.strip()
+            if line.startswith("### #") or re.match(r"- \*\*(.+?)\*\*:", line):
+                return False
+        previous_end = end
+    return True
+
+
 def write_inventory(content):
     """Persist the store verbatim.
 
@@ -1064,7 +1099,7 @@ def write_inventory(content):
     this script directly, so a migration here would run under a non-owner
     writer — which stateful-artifacts Migration Policy reserves to the owner
     skill. Records this writer did not touch keep whatever version they carry;
-    the next `migrate` run by skills/using-travel-credits upgrades them.
+    the next `migrate` run by the using-travel-credits skill upgrades them.
 
     A record this call is itself writing is stamped by format_credit(), which
     is the writer emitting its own record in the current shape, not a migration
@@ -1097,7 +1132,7 @@ def is_readable_version(credit):
     raw = credit.get("schema_version")
     if raw is None:
         print(f"WARNING: credit #{credit.get('id')} carries no schema version — skipping it. "
-              f"Run `migrate` from skills/using-travel-credits to stamp the store.",
+              "Follow the using-travel-credits skill to run `migrate` and stamp the store.",
               file=sys.stderr)
         return False
     try:
@@ -1113,8 +1148,8 @@ def is_readable_version(credit):
         return False
     if version < SCHEMA_VERSION:
         print(f"WARNING: credit #{credit.get('id')} is schema version {version}, older than "
-              f"this script's {SCHEMA_VERSION} — skipping it. Run `migrate` from "
-              f"skills/using-travel-credits to upgrade the store.", file=sys.stderr)
+              f"this script's {SCHEMA_VERSION} — skipping it. Follow the "
+              "using-travel-credits skill to run `migrate` and upgrade the store.", file=sys.stderr)
         return False
     return True
 
@@ -1146,12 +1181,13 @@ def parse_credits(content, section="active"):
             if current:
                 credits.append(current)
             match = re.match(r"### #(\d+)\s*[—–-]\s*\[([A-Z]+)\]\s*(.*)", line)
-            if match:
-                current = {
-                    "id": int(match.group(1)),
-                    "type": match.group(2),
-                    "description": match.group(3),
-                }
+            # A malformed heading ends the previous record, too. Keeping its
+            # fields here could count that record twice and hide an unreadable row.
+            current = {
+                "id": int(match.group(1)),
+                "type": match.group(2),
+                "description": match.group(3),
+            } if match else {}
         elif line.startswith("- **") and current:
             kv = re.match(r"- \*\*(.+?)\*\*:\s*(.*)", line)
             if kv:
@@ -1248,16 +1284,26 @@ def remove_credit(content, credit_id, section="active"):
     return new_content, target
 
 
+def filter_compensation_records(records, passenger, airline, matches_passenger):
+    if passenger:
+        records = [record for record in records if matches_passenger(record, passenger)]
+    if airline:
+        records = [record for record in records
+                   if record.get("airline", "").upper() == airline.upper()]
+    return records
+
+
+def deposit_passenger_matches(record, passenger):
+    return passenger.lower() in record.get("passenger", "").lower()
+
+
 def cmd_list(args):
     content = read_inventory()
     credits = parse_credits(content, "active")
 
     if args.type:
         credits = [c for c in credits if c["type"] == args.type.upper()]
-    if args.passenger:
-        credits = [c for c in credits if passenger_matches(c, args.passenger)]
-    if args.airline:
-        credits = [c for c in credits if c.get("airline", "").upper() == args.airline.upper()]
+    credits = filter_compensation_records(credits, args.passenger, args.airline, passenger_matches)
     if args.brand:
         target = normalize_brand(args.brand)
         credits = [c for c in credits if normalize_brand(c.get("brand", "")) == target]
@@ -1659,15 +1705,12 @@ def cmd_history(args):
     content = read_inventory()
     deposits = parse_credits(content, "compensation")
 
-    if args.airline:
-        deposits = [d for d in deposits if d.get("airline", "").upper() == args.airline.upper()]
+    deposits = filter_compensation_records(
+        deposits, args.passenger, args.airline, deposit_passenger_matches)
     if args.brand:
         wanted = normalize_brand(args.brand)
         deposits = [d for d in deposits if d.get("brand_normalized") == wanted
                     or normalize_brand(d.get("brand", "")) == wanted]
-    if args.passenger:
-        needle = args.passenger.lower()
-        deposits = [d for d in deposits if needle in d.get("passenger", "").lower()]
 
     if args.json:
         as_of = reference_date()
@@ -1689,18 +1732,8 @@ def cmd_history(args):
     print("\nDeposits are history, not inventory — no expiry, no used state.\n")
 
 
-def cmd_migrate(args):
-    """Bring every record in the store up to SCHEMA_VERSION.
-
-    The owner skill's operation. stateful-artifacts Migration Policy reserves
-    migration to the owner (skills/using-travel-credits); no other write path
-    in this script stamps or upgrades a record it did not itself author, so a
-    store written by a non-owner is upgraded the next time this runs.
-
-    Idempotent — a store already at SCHEMA_VERSION is left byte-identical and
-    reports changed: false.
-    """
-    content = read_inventory()
+def migrate_store(content):
+    """Run the owner's migration once and return the parsed snapshot and full report."""
     migrated, stats = stamp_schema_version(content)
     # v1 -> v2 relocates records between sections, which a per-record body transform
     # cannot express. It runs after stamping so every record carries the version it
@@ -1726,38 +1759,106 @@ def cmd_migrate(args):
     # Every section, not just active+archive: count_record_headings() scans them all,
     # so omitting one here would report its records as unconsumable and stop the
     # router's Step 3 on a store that is entirely fine.
-    readable = sum(len(parse_credits(migrated, name)) for name in SECTION_MARKERS)
-    unconsumable = count_record_headings(migrated) - readable
+    records = {name: parse_credits(migrated, name) for name in SECTION_MARKERS}
+    readable = sum(len(section) for section in records.values())
+    report = {"schema_version": SCHEMA_VERSION, "changed": changed,
+              "unconsumable": count_record_headings(migrated) - readable,
+              "deposits_relocated": moved, "archived_deposits_relocated": archived_moved,
+              "types_renamed": renamed, **stats}
+    return records, report
 
+
+def cmd_migrate(args):
+    """Run the owner's explicit migration and report the changes."""
+    _, report = migrate_store(read_inventory())
     if args.json:
-        emit_json({"schema_version": SCHEMA_VERSION, "changed": changed,
-                   "unconsumable": unconsumable, "deposits_relocated": moved,
-                   "archived_deposits_relocated": archived_moved,
-                   "types_renamed": renamed, **stats})
+        emit_json(report)
         return
 
-    if not changed:
+    if not report["changed"]:
         print(f"✅ Every record already at schema version {SCHEMA_VERSION} — nothing to migrate.")
     else:
         print(f"✅ Migrated the store to schema version {SCHEMA_VERSION}.")
-        print(f"   Stamped (no prior version): {stats['stamped']}")
-        print(f"   Upgraded from an older version: {stats['upgraded']}")
-    if stats["skipped_newer"]:
-        print(f"   ⚠️  Left untouched, newer than this script: {stats['skipped_newer']}")
-    if stats["unreadable"]:
-        print(f"   ⚠️  Unreadable version line: {stats['unreadable']}")
-    for entry in moved:
+        print(f"   Stamped (no prior version): {report['stamped']}")
+        print(f"   Upgraded from an older version: {report['upgraded']}")
+    if report["skipped_newer"]:
+        print(f"   ⚠️  Left untouched, newer than this script: {report['skipped_newer']}")
+    if report["unreadable"]:
+        print(f"   ⚠️  Unreadable version line: {report['unreadable']}")
+    for entry in report["deposits_relocated"]:
         print(f"   Moved #{entry['id']} to compensation history: "
               f"[{entry['from_type']}] → [{entry['to_type']}]")
-    for entry in archived_moved:
+    for entry in report["archived_deposits_relocated"]:
         print(f"   Moved #{entry['id']} out of the archive to compensation history: "
               f"[{entry['from_type']}] → [{entry['to_type']}]")
         for field, value in entry.get("dropped_used_state", {}).items():
             print(f"      dropped {field}: {value}")
-    for entry in renamed:
+    for entry in report["types_renamed"]:
         print(f"   Renamed #{entry['id']}: [{entry['from_type']}] → [{entry['to_type']}]")
-    if unconsumable:
-        print(f"   ⚠️  Records the reader cannot consume: {unconsumable}")
+    if report["unconsumable"]:
+        print(f"   ⚠️  Records the reader cannot consume: {report['unconsumable']}")
+
+
+def cmd_prior_compensation(args):
+    """Return both scoped views only after the owner's whole-store gate passes."""
+    recovery = {
+        "blank_filter": "Provide nonblank passenger and airline filters.",
+        "store_missing": "Ask the store owner to link an existing store or initialize one.",
+        "store_invalid": "Ask the store owner to repair the store location or link.",
+        "store_unavailable": "Check that the inventory is readable and the store is writable.",
+        "invalid_section_boundaries": "Ask the store owner to repair the inventory section boundaries.",
+        "unconsumable_records": (
+            "Update the tracker for newer records or ask the store owner to repair unreadable records."
+        ),
+    }
+
+    def refuse(code, error, **details) -> NoReturn:
+        print(f"Prior compensation unavailable: {recovery[error]}", file=sys.stderr)
+        if args.json:
+            emit_json({"error": error, **details})
+        sys.exit(code)
+
+    if not args.passenger.strip() or not args.airline.strip():
+        refuse(2, "blank_filter")
+    try:
+        status, code = store_status()
+        if code:
+            refuse(code, f"store_{status['state']}")
+
+        # Standalone migrate retains diagnostics. This consumer gets aggregate
+        # counts only, never warnings that can identify out-of-scope records.
+        with open(os.devnull, "w") as sink:
+            with contextlib.redirect_stderr(sink):
+                content = read_inventory()
+            if not has_complete_sections(content):
+                refuse(5, "invalid_section_boundaries")
+            with contextlib.redirect_stderr(sink):
+                records, report = migrate_store(content)
+    except (OSError, UnicodeError):
+        refuse(1, "store_unavailable")
+    if report["unconsumable"]:
+        refuse(5, "unconsumable_records", **{
+            key: report[key] for key in ("unconsumable", "skipped_newer", "unreadable")
+        })
+
+    credits = filter_compensation_records(
+        records["active"], args.passenger, args.airline, passenger_matches)
+    deposits = filter_compensation_records(
+        records["compensation"], args.passenger, args.airline, deposit_passenger_matches)
+    today = reference_date()
+    if args.json:
+        emit_json({
+            "filters": {"passenger": args.passenger, "airline": args.airline},
+            "credits": [credit_payload(c, today) for c in credits],
+            "credit_count": len(credits),
+            "deposits": [credit_payload(d, today) for d in deposits],
+            "deposit_count": len(deposits),
+        })
+    else:
+        for label, rows in (("Active credits", credits), ("Compensation deposits", deposits)):
+            print(f"{label} ({len(rows)})")
+            for row in rows:
+                print(format_credit(row))
 
 
 def cmd_expiring(args):
@@ -2205,6 +2306,11 @@ Examples:
     hist.add_argument("--brand", help="Filter by hotel/loyalty brand")
     hist.add_argument("--passenger", help="Filter by passenger name (substring)")
 
+    prior = sub.add_parser("prior-compensation", parents=[common],
+                           help="Migrate and report scoped active credits and deposits")
+    prior.add_argument("--passenger", required=True, help="Passenger name (substring)")
+    prior.add_argument("--airline", required=True, help="Airline code")
+
     # Read before parsing: an argparse failure exits before args exist, and that
     # exit still has to honour the JSON contract.
     json_mode = "--json" in sys.argv
@@ -2243,6 +2349,7 @@ Examples:
             "status": cmd_status,
             "migrate": cmd_migrate,
             "history": cmd_history,
+            "prior-compensation": cmd_prior_compensation,
             "update": cmd_update,
         }[args.command](args)
     except SystemExit as exc:
