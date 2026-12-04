@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.43 — 2026-12-04
+
+- feat(acr): convert the FFA producer package (#58)
+
 ## 0.9.42 — 2026-11-20
 
 - fix(advocate): Draft complaints for verified channels (#56)
