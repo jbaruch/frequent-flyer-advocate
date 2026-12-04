@@ -511,7 +511,7 @@
       "mode": 420
     },
     "skills/frequent-flyer-advocate/scripts/credits-tracker.py": {
-      "digest": "sha256:dd59ca390a8170f34f1cb300d6a73dc1cf85025d35d369877220331a7b6f4aab",
+      "digest": "sha256:3d452a10da31d51ce1cd778fd3477affe8c7c8a78bef74ab65192491d74fc443",
       "mode": 420
     },
     "skills/frequent-flyer-advocate/scripts/letter-fit.py": {
@@ -523,17 +523,17 @@
       "mode": 420
     },
     "skills/frequent-flyer-advocate/tests/test_trackers.py": {
-      "digest": "sha256:172eb94ee31fe18827efd8c68fa4d559f22d7ae070c4d03016f0a086b3ee56a3",
+      "digest": "sha256:7f2d9d4bf9d2a70651ad3971c261ef89a98d42a157d3b86389c4901784a5243e",
       "mode": 420
     },
     "skills/using-travel-credits/SKILL.md": {
-      "digest": "sha256:6c900d9632153fb805828b16a5830f96764a97c17d874c98e17c082a76115d6d",
+      "digest": "sha256:37c8f040589d1a346a2be934e9021c6e3f39843040360105502882004c3571f3",
       "mode": 420
     },
     "skills/using-travel-credits/state-schema.md": {
-      "digest": "sha256:76824ca2e8c57b1debde01fc421008a7bc3c88812ced9e06ed3dc20991c2efc4",
+      "digest": "sha256:c2e33c353c2702e692e6bef0e3c3a675aaf3a15101d108b4bfe4d6e576b81f69",
       "mode": 420
     }
   },
-  "conversionInputSha256": "sha256:164d495f1a54ea27db7165df8dbf27d198ee6f0e8eb9dc2f5d170c7ea8e16be9"
+  "conversionInputSha256": "sha256:41e464cce8c487316d781c1652e15f7ac77641f423ec68b549b4760c386fcc50"
 }

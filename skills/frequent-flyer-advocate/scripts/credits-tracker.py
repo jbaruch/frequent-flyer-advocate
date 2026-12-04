@@ -1801,11 +1801,21 @@ def cmd_migrate(args):
 
 def cmd_prior_compensation(args):
     """Return both scoped views only after the owner's whole-store gate passes."""
+    recovery = {
+        "blank_filter": "Provide nonblank passenger and airline filters.",
+        "store_missing": "Ask the store owner to link an existing store or initialize one.",
+        "store_invalid": "Ask the store owner to repair the store location or link.",
+        "store_unavailable": "Check that the inventory is readable and the store is writable.",
+        "invalid_section_boundaries": "Ask the store owner to repair the inventory section boundaries.",
+        "unconsumable_records": (
+            "Update the tracker for newer records or ask the store owner to repair unreadable records."
+        ),
+    }
+
     def refuse(code, error, **details) -> NoReturn:
+        print(f"Prior compensation unavailable: {recovery[error]}", file=sys.stderr)
         if args.json:
             emit_json({"error": error, **details})
-        else:
-            print(f"Prior compensation unavailable: {error}", file=sys.stderr)
         sys.exit(code)
 
     if not args.passenger.strip() or not args.airline.strip():

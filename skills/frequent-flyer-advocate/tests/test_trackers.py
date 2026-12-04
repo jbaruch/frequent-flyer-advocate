@@ -2007,26 +2007,24 @@ def test_migration_adds_the_compensation_section_to_an_older_store():
     assert "Canceled BNA-JFK" in after, "untouched records must survive the section append"
 
 
-def test_prior_compensation_skill_routes_use_one_owner_command():
+def test_only_advocate_invokes_the_internal_prior_compensation_command():
+    tracker = "skills/frequent-flyer-advocate/scripts/credits-tracker.py"
     advocate = Path(HERE).parent / "SKILL.md"
     step4 = advocate.read_text().split("## Step 4 —")[1].split("\n## ")[0]
     router = Path(ROUTER_SKILL).read_text()
-    step12 = router.split("## Step 12 —")[1]
-    tracker = "skills/frequent-flyer-advocate/scripts/credits-tracker.py"
     arguments = 'prior-compensation --json --passenger "<name>" --airline "<code>"'
-    for step in (step4, step12):
-        invocations = [ln for ln in step.splitlines() if re.search(r"\bpython3[ \t]+", ln)]
-        assert len(invocations) == 1
-        invocation = re.fullmatch(r"python3 ([^\s`]+) (.*)", invocations[0])
-        assert invocation is not None
-        assert invocation.group(1) == tracker
-        assert invocation.group(2) == arguments
-        assert "Skill(" not in step and "SKILL.md" not in step
-        assert "fall back" in step
+    invocations = [ln for ln in step4.splitlines() if re.search(r"\bpython3[ \t]+", ln)]
+    assert len(invocations) == 1
+    invocation = re.fullmatch(r"python3 ([^\s`]+) (.*)", invocations[0])
+    assert invocation is not None
+    assert invocation.group(1) == tracker
+    assert invocation.group(2) == arguments
+    assert "Skill(" not in step4 and "SKILL.md" not in step4
+    assert "fall back" in step4
     assert "both counts zero" in step4 and "nonzero exit" in step4
     assert "Proceed immediately to Step 5." in step4
-    assert "Do not run the\n  separate Steps 1 and 3" in router
-    assert "retry its command once" in router
+    assert "Step 12" not in router
+    assert all("prior-compensation" not in line for line in _router_invocations())
 
 
 _PRIOR = ["prior-compensation", "--json"]
@@ -2057,6 +2055,7 @@ def test_prior_compensation_preserves_readiness_contract():
         assert str(target) not in r.stdout + r.stderr
         if code:
             assert payload == {"error": "store_missing" if code == 3 else "store_invalid"}
+            assert ("link an existing store" if code == 3 else "repair the store location") in r.stderr
             if kind == "missing":
                 assert not os.path.lexists(store)
             elif kind == "file":
@@ -2068,6 +2067,7 @@ def test_prior_compensation_preserves_readiness_contract():
                 else:
                     assert not target.exists()
         else:
+            assert not r.stderr
             assert payload["credits"] == payload["deposits"] == []
             assert (store / "inventory.md").is_file()
 
@@ -2084,6 +2084,9 @@ def test_prior_compensation_validates_arguments_before_store_access():
         r = run(CREDITS, _PRIOR + filters, home, today=today)
         assert r.returncode == 2, r
         assert "error" in _json_out(r)
+        assert r.stderr
+        if filters and any(not value.strip() for value in filters):
+            assert "Provide nonblank passenger and airline filters." in r.stderr
         assert not (store / "inventory.md").exists()
 
 
@@ -2092,8 +2095,10 @@ def test_prior_compensation_does_not_expose_an_unreadable_inventory_path():
     inventory = Path(store_path(home, "travel-credits")) / "inventory.md"
     inventory.mkdir(parents=True)
     r = run(CREDITS, _PRIOR + _SCOPE, home)
-    assert r.returncode == 1 and not r.stderr, r
+    assert r.returncode == 1, r
     assert _json_out(r) == {"error": "store_unavailable"}
+    assert "Check that the inventory is readable" in r.stderr
+    assert str(inventory) not in r.stdout + r.stderr
     assert inventory.is_dir()
 
 
@@ -2200,7 +2205,10 @@ def test_prior_compensation_refuses_unconsumable_rows_in_any_section():
             assert r.returncode == 5, (section, issue, r)
             assert _json_out(r) == {"error": "unconsumable_records", "unconsumable": 1,
                                     "skipped_newer": newer, "unreadable": unreadable}
-            assert not r.stderr and "private" not in r.stdout and "987" not in r.stdout
+            assert "Update the tracker for newer records" in r.stderr
+            output = r.stdout + r.stderr
+            for secret in (str(inventory), "private", "987", "Synthetic instrument"):
+                assert secret not in output
             after = inventory.read_text()
             assert bad in after and vline(1) not in after
 
@@ -2225,8 +2233,10 @@ def test_prior_compensation_refuses_damaged_sections_before_migrating():
         ):
             inventory.write_text(damaged)
             r = run(CREDITS, _PRIOR + _SCOPE, home)
-            assert r.returncode == 5 and not r.stderr, (section, r)
+            assert r.returncode == 5, (section, r)
             assert _json_out(r) == {"error": "invalid_section_boundaries"}
+            assert "repair the inventory section boundaries" in r.stderr
+            assert str(inventory) not in r.stdout + r.stderr
             assert inventory.read_text() == damaged
 
 
@@ -2243,8 +2253,10 @@ def test_prior_compensation_refuses_end_marker_that_splits_a_record():
     inventory.write_text(damaged)
 
     r = run(CREDITS, _PRIOR + _SCOPE, home)
-    assert r.returncode == 5 and not r.stderr, r
+    assert r.returncode == 5, r
     assert _json_out(r) == {"error": "invalid_section_boundaries"}
+    assert "repair the inventory section boundaries" in r.stderr
+    assert "Synthetic instrument" not in r.stdout + r.stderr
     assert inventory.read_text() == damaged
 
 
