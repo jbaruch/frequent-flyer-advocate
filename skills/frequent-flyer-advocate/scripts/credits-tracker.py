@@ -85,7 +85,7 @@ def reference_date():
 # is_readable_version(). The `migrate` subcommand stamps it; no ordinary write
 # does, because migration belongs to the owner skill alone (see write_inventory()
 # and cmd_migrate()). Bump only alongside a migration in
-# skills/using-travel-credits — see its state-schema.md.
+# skills/using-travel-credits/ — see its state-schema.md.
 #
 # v2: miles and points deposits move out of Active into the Compensation History
 #     section and take the MILES / POINTS types. They never had a held-then-applied
@@ -1064,7 +1064,7 @@ def write_inventory(content):
     this script directly, so a migration here would run under a non-owner
     writer — which stateful-artifacts Migration Policy reserves to the owner
     skill. Records this writer did not touch keep whatever version they carry;
-    the next `migrate` run by skills/using-travel-credits upgrades them.
+    the next `migrate` run by skills/using-travel-credits/ upgrades them.
 
     A record this call is itself writing is stamped by format_credit(), which
     is the writer emitting its own record in the current shape, not a migration

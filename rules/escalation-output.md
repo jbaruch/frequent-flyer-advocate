@@ -4,6 +4,10 @@ applyTo: "skills/frequent-flyer-advocate/** — when producing escalation guidan
 description: >
   Output requirements for escalation guides and plans.
 ---
+Apply this rule only under the following condition.
+
+when producing escalation guidance, escalation plans, or post-letter next-steps documents
+
 
 # Escalation Document Requirements
 

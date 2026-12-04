@@ -478,7 +478,7 @@ def test_skill_invocations_use_the_plugin_mount_path():
     surfaces += sorted(os.path.join(references, f) for f in os.listdir(references)
                        if f.endswith(".md"))
 
-    mount = ".tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate"
+    mount = "skills/frequent-flyer-advocate/"
     checked = 0
     for path in surfaces:
         with open(path, encoding="utf-8") as f:

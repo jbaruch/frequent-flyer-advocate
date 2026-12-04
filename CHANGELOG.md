@@ -8,7 +8,13 @@
 
 ### Changed
 
+
+Historical Tessl record — not current instructions
+
+```text
 - `frequent-flyer-advocate/SKILL.md` drops from ~6,083 tokens to ~4,791, under the 5,000 `tessl plugin lint` recommends. Resolves #38.
+```
+
   - `skill-authoring` Keep Skills Compact makes SKILL.md the execution plan and reference files the destination for detail moved off it. Two sections were reference material sitting on the loaded surface, and both are now `references/`:
   - `references/letter-anatomy.md` — the letter's section-by-section structure and the strategic purpose of each part. A template, read while writing; Step 8 says when and links to it. It was the largest section in the file at 82 lines.
   - `references/store-bootstrap.md` — where the two stores live, why the scripts refuse rather than create, the three bootstrap commands, and the question to put to the user. Step 1 keeps what an agent must do in order — run `status --json`, branch on the exit code, never create a store unasked — and defers the rest.
@@ -200,7 +206,13 @@
 - `SKILL.md` treats a limit the user reads off the live form as authoritative over the recorded one, for every airline rather than only unrecorded ones. The earlier wording passed `--limit` only when the metadata had no entry, so a recorded airline whose form had since tightened would be measured against the stale ceiling and an oversized letter could pass.
 - `SKILL.md` Step 10 reads `metadata.channel_notes` rather than restating any airline's routing. An earlier draft spelled out AA's dead executive-email channel inline, which `script-as-black-box` forbids: the copy keeps directing agents by stale policy once the metadata moves on. A test now fails if a shipped airline's name or char limit appears in SKILL.md.
 - `SKILL.md` Phase 5 reads recorded channel reliability from the metadata before recommending where to send. AA's executive customer-relations email is recorded as routing to unmonitored mailboxes since January 2026; the guidance is web form first, paper mail to the executive office for escalation.
+
+Historical Tessl record — not current instructions
+
+```text
 - `SKILL.md` replaces every `<this-skill-dir>` placeholder with the plugin-mount path `.tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate`. `skill-authoring` Script References wants the path that resolves at the invocation site, and a consumer copying a placeholder as written gets a broken command. All 18 invocations moved together — converting only the new letter-fit calls would have mixed conventions inside one file, which the same rule forbids. A test now pins it.
+```
+
 - `SKILL.md` converts from `## Phase N:` prose headings to the flat `## Step N — Title` structure `skill-authoring` prescribes, with the execution-mode preamble and an explicit continuation on every step. Eleven steps, one action each; the letter's own anatomy stays unnumbered so it does not read as sub-steps. Step 9 (form-fit verification) states its skip condition explicitly for email and paper mail. Phase 3's blanket "always parallelize" is scoped to concurrency among the 8 research items inside their own step, which no longer reads as license to run steps out of order.
 - `rules/letter-quality.md`, `rules/escalation-output.md`, and `rules/complaint-patterns.md` gain the `applyTo:` scope `rule-frontmatter` requires on a conditional rule. All three carried `alwaysApply: false` with scope prose in `description:` alone, which that rule names explicitly as not a substitute — agents could fail to load them in the contexts they govern.
 - `rules/letter-quality.md` splits into per-mode sections. The form's own fields may cover passenger name, loyalty number, flight number, date, route, and gates; loyalty **tier** in the opening sentence, the FlightAware timestamp, the verbatim quote, and the 14–21 day deadline all survive compression. Counting a form-mode letter by hand is now forbidden outright.
@@ -237,7 +249,13 @@
 
 ### Changed
 
+
+Historical Tessl record — not current instructions
+
+```text
 - `.gitignore` covers the per-developer / per-agent files `tessl install` regenerates (`.tessl/`, `.agents/skills/`, and the per-agent skill mirrors), analogous to `node_modules`. Only `tessl.json` stays committed; the shared `.github` and `.vscode` trees keep everything else. Re-land of the 0.9.23 change with the ignore set narrowed after the 0.9.24 revert.
+```
+
 
 ## 0.9.24 — 2026-08-09
 
@@ -255,7 +273,13 @@
 
 ### Changed
 
+
+Historical Tessl record — not current instructions
+
+```text
 - `publish.yml` becomes a thin caller of the canonical fleet pipeline, `jbaruch/coding-policy/.github/workflows/publish-plugin.yml` (jbaruch/coding-policy#206), replacing the 51-line per-repo `publish-plugin.yml` (#22). Same review → lint → publish sequence, maintained in one place. The display name is preserved so run-name watchers keep working, and the secret is scoped to `TESSL_TOKEN` rather than `inherit`.
+```
+
 - `.github/dependabot.yml` added so the reusable-workflow SHA pin has a stated renewal mechanism, which `dependency-management` Freshness requires and this repo had no scanner for.
 
 ## 0.9.21 — 2026-07-21
@@ -375,7 +399,13 @@
 
 ### Changed
 
+
+Historical Tessl record — not current instructions
+
+```text
 - Migrate the manifest from the legacy `tile.json` to the Tessl plugin form (`.tessl-plugin/plugin.json`).
+```
+
 - Add `.tesslignore` so CI, editor/agent tooling, and generated files stay out of the published plugin package.
 - Add a project `README.md` (registry badge, install instructions, rules + skills tables) and this `CHANGELOG.md`.
 - Rename the publish workflow `publish-tile.yml` → `publish-plugin.yml`.

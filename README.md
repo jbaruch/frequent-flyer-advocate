@@ -7,7 +7,7 @@ Write professional, persuasive complaint letters to US airlines on behalf of pas
 ## Installation
 
 ```
-tessl install jbaruch/frequent-flyer-advocate
+acr install github:jbaruch/frequent-flyer-advocate
 ```
 
 ## What's Included

@@ -2072,8 +2072,7 @@ def test_the_advocate_skill_does_not_restate_the_type_vocabulary():
 def test_router_invocations_use_the_plugin_mount_path():
     # skill-authoring Script References: one path convention per SKILL.md, and it must be
     # the one that resolves where the skill is invoked. A consumer copies these verbatim.
-    mount = (".tessl/plugins/jbaruch/frequent-flyer-advocate"
-             "/skills/frequent-flyer-advocate/scripts/credits-tracker.py")
+    mount = ("skills/frequent-flyer-advocate/scripts/credits-tracker.py")
     invocations = _router_invocations()
     assert invocations, f"no tracker invocations found in {ROUTER_SKILL}"
     for line in invocations:

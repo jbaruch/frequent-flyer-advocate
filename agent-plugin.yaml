@@ -1,0 +1,36 @@
+# Original name: "jbaruch/frequent-flyer-advocate"
+schemaVersion: 1
+name: jbaruch/frequent-flyer-advocate
+version: 0.9.43
+description: Write professional, persuasive complaint letters to US airlines emphasizing loyalty status, DOT regulations, and airline commitments.
+source:
+    repository: https://github.com/jbaruch/frequent-flyer-advocate
+artifacts:
+    rules:
+        - id: boundaries
+          path: rules/boundaries.md
+          activation:
+            mode: always
+        - id: complaint-patterns
+          path: rules/complaint-patterns.md
+          activation:
+            mode: paths
+            paths:
+                - skills/frequent-flyer-advocate/**
+        - id: escalation-output
+          path: rules/escalation-output.md
+          activation:
+            mode: paths
+            paths:
+                - skills/frequent-flyer-advocate/**
+        - id: letter-quality
+          path: rules/letter-quality.md
+          activation:
+            mode: paths
+            paths:
+                - skills/frequent-flyer-advocate/**
+    skills:
+        - id: frequent-flyer-advocate
+          path: skills/frequent-flyer-advocate
+        - id: using-travel-credits
+          path: skills/using-travel-credits

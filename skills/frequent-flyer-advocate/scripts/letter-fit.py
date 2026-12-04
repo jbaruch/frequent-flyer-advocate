@@ -190,8 +190,8 @@ def read_text_file(path, what, missing_hint):
 def load_metadata(path):
     raw = read_text_file(
         path, "metadata file",
-        "It ships beside this script — restore it from the plugin "
-        "(tessl install jbaruch/frequent-flyer-advocate), or point --metadata at your copy.")
+        "If the shipped default is missing, restore the package-managed copy beside this script. "
+        "To use a different copy, point --metadata at a readable file.")
     try:
         md = json.loads(raw)
     except json.JSONDecodeError as e:

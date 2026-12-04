@@ -1,0 +1,539 @@
+{
+  "schemaVersion": 4,
+  "options": {
+    "packageRoot": ".",
+    "repository": "https://github.com/jbaruch/frequent-flyer-advocate",
+    "packageVersion": "0.9.43"
+  },
+  "sourcePackage": "jbaruch/frequent-flyer-advocate",
+  "sourceVersion": "0.9.42",
+  "package": "jbaruch/frequent-flyer-advocate",
+  "version": "0.9.43",
+  "publishedFiles": [
+    "LICENSE",
+    "agent-plugin.yaml",
+    "rules/boundaries.md",
+    "rules/complaint-patterns.md",
+    "rules/escalation-output.md",
+    "rules/letter-quality.md",
+    "skills/frequent-flyer-advocate/SKILL.md",
+    "skills/frequent-flyer-advocate/references/compensation.md",
+    "skills/frequent-flyer-advocate/references/flight-verification.md",
+    "skills/frequent-flyer-advocate/references/letter-anatomy.md",
+    "skills/frequent-flyer-advocate/references/research-strategy.md",
+    "skills/frequent-flyer-advocate/references/store-bootstrap.md",
+    "skills/frequent-flyer-advocate/scripts/airline-form-metadata.json",
+    "skills/frequent-flyer-advocate/scripts/complaints-bank.py",
+    "skills/frequent-flyer-advocate/scripts/credits-tracker.py",
+    "skills/frequent-flyer-advocate/scripts/letter-fit.py",
+    "skills/frequent-flyer-advocate/tests/test_letter_fit.py",
+    "skills/frequent-flyer-advocate/tests/test_trackers.py",
+    "skills/using-travel-credits/SKILL.md",
+    "skills/using-travel-credits/state-schema.md"
+  ],
+  "artifacts": [
+    {
+      "id": "boundaries",
+      "kind": "rule",
+      "path": "rules/boundaries.md"
+    },
+    {
+      "id": "complaint-patterns",
+      "kind": "rule",
+      "path": "rules/complaint-patterns.md"
+    },
+    {
+      "id": "escalation-output",
+      "kind": "rule",
+      "path": "rules/escalation-output.md"
+    },
+    {
+      "id": "letter-quality",
+      "kind": "rule",
+      "path": "rules/letter-quality.md"
+    },
+    {
+      "id": "frequent-flyer-advocate",
+      "kind": "skill",
+      "path": "skills/frequent-flyer-advocate"
+    },
+    {
+      "id": "using-travel-credits",
+      "kind": "skill",
+      "path": "skills/using-travel-credits"
+    }
+  ],
+  "source": {
+    ".env.example": {
+      "digest": "sha256:78fd0765c10bae4228968ce1fa0a7b4971c8097840249d5f40024c3e8b58aeba",
+      "mode": 420
+    },
+    ".gitattributes": {
+      "digest": "sha256:a4426b810e65cdc3117e43cafade69b8910e30cec9e78399ff8d1866b795fb2b",
+      "mode": 420
+    },
+    ".github/dependabot.yml": {
+      "digest": "sha256:a78cde1864bad34ee7692f210e4f9ad4279927c158cd7ef1bb751357ad90f884",
+      "mode": 420
+    },
+    ".github/fleet-review-enabled": {
+      "digest": "sha256:97573b55c867d15d72d793b8349db60ab816e4f3ca301b16cc7fb381b4ca1e68",
+      "mode": 420
+    },
+    ".github/requirements.txt": {
+      "digest": "sha256:d2e21ed4c9fb28711cd0ae21e439e80ac88b85f7c84d86e0bcb4a89a70ed0073",
+      "mode": 420
+    },
+    ".github/scripts/lock-requirements.py": {
+      "digest": "sha256:c23fce0a144e9a3251bef418d2228d4a113331cefdf3ad7a198e414ec83260be",
+      "mode": 420
+    },
+    ".github/scripts/pre-publish-gate.sh": {
+      "digest": "sha256:5978357483bfdc00d754213a612487d8662d1d2d6bae38bfc5bf675e1342f111",
+      "mode": 493
+    },
+    ".github/scripts/test_lock_requirements.py": {
+      "digest": "sha256:1fef93db9bb4fc6036d12730e7ecd5dc714ac1bb4fb8945c7e3d2ea4f3fdf3b4",
+      "mode": 420
+    },
+    ".github/skills/.gitignore": {
+      "digest": "sha256:2745d8233932e3af71fa08cf4dc9bf5e34c8d5a8eb33698f279defb3cea99111",
+      "mode": 420
+    },
+    ".github/workflows/publish.yml": {
+      "digest": "sha256:1bc20578e69a592ee9a9b42e54fd21a9473a603a47c8bdda0d3c9c7d9da250a6",
+      "mode": 420
+    },
+    ".github/workflows/review-trigger.yml": {
+      "digest": "sha256:906b7285c3ac597c04f22ea6915c827d6ac091cfe92ab40e0317219b6dffca86",
+      "mode": 420
+    },
+    ".github/workflows/tests.yml": {
+      "digest": "sha256:19f2682b5f4c7ff62e9b5c48ad7e10c1504238991b71460a91dd590b877cdd2f",
+      "mode": 420
+    },
+    ".gitignore": {
+      "digest": "sha256:c5da50c25c4aef5cd1d8121fd00ae46dba314be9192c4a707278ddfc6984e8db",
+      "mode": 420
+    },
+    ".tessl-plugin/plugin.json": {
+      "digest": "sha256:bdba5440bb10a29c55c71f9b71dbbb05c1b30ba5ebcfd60e3dbfaed8828d7a3b",
+      "mode": 420
+    },
+    ".tesslignore": {
+      "digest": "sha256:bf1422a67311aa382afee066ba8e5bc99bc8251862ac8fb871548cf3ce9c8771",
+      "mode": 420
+    },
+    "CHANGELOG.md": {
+      "digest": "sha256:72e48fe04532400a505577686f0c60dd562a407298e014b88f2db489936c2dec",
+      "mode": 420
+    },
+    "LICENSE": {
+      "digest": "sha256:77f56bbe887f925bfe034f5aeb22a39955a1025eb2636573667e3b2da196a809",
+      "mode": 420
+    },
+    "README.md": {
+      "digest": "sha256:0173f6fd20884a6ac5023074befcdc0c3d2e049f44ab26da20be3c628f65cef7",
+      "mode": 420
+    },
+    "evals/compensation-calibration-escalation/criteria.json": {
+      "digest": "sha256:7e18c92e7220cde80ef1e5cd64a0464e374ac1a39316a8bc7908fbc47154485b",
+      "mode": 420
+    },
+    "evals/compensation-calibration-escalation/task.md": {
+      "digest": "sha256:4919d7c103e99468455d5918a8e311caf88ad92812a4608a2f38eb9dc031a450",
+      "mode": 420
+    },
+    "evals/complaint-bank-filing/criteria.json": {
+      "digest": "sha256:1fa1ba75fe9199fbe45836406579bfc45bcc5c42896becf7e1149552c28d7684",
+      "mode": 420
+    },
+    "evals/complaint-bank-filing/task.md": {
+      "digest": "sha256:3bafa576035c5e12cd6504960a49faef5a794eb2fb12241fb50751ef80dcd699",
+      "mode": 420
+    },
+    "evals/complaint-bank-patterns/criteria.json": {
+      "digest": "sha256:71d703ec86f15c7be0d2235d7306e42783fdcb66085572e549774c9679322f02",
+      "mode": 420
+    },
+    "evals/complaint-bank-patterns/task.md": {
+      "digest": "sha256:c3b5448a62f4dfd17983f01479b3d40ae035fd41a6eee593b67e41b003991ae3",
+      "mode": 420
+    },
+    "evals/complaint-submission-channels/criteria.json": {
+      "digest": "sha256:b73d9bef6fb1fd8df92e4e2cf9ed7801d22383422cef925f5c3555b2aa1f79a9",
+      "mode": 420
+    },
+    "evals/complaint-submission-channels/task.md": {
+      "digest": "sha256:b6d19ce1a8ab3d5847e0ce261b82311818a6b93a9e567c9a5a3cf724b81f9664",
+      "mode": 420
+    },
+    "evals/escalation-timeline-and-social-media-tac/criteria.json": {
+      "digest": "sha256:e047ee27799a6ad2389e678ff708ea912e7e31a4c9d4443ee087fcb7443421be",
+      "mode": 420
+    },
+    "evals/escalation-timeline-and-social-media-tac/task.md": {
+      "digest": "sha256:e219a0a7162030a83f01efcf4f5f8a3fc98d7a761f48500fe2f1d3fe16016451",
+      "mode": 420
+    },
+    "evals/flight-verification/criteria.json": {
+      "digest": "sha256:866ee8a2e6a185cf1cb7c6c3da98b504b086dd023dd3d6af1d028b6f9c82bd5c",
+      "mode": 420
+    },
+    "evals/flight-verification/task.md": {
+      "digest": "sha256:857b9a1b53fb2828d55e7841a24ad4a14d7b42b1c1ddf618ae43564c779f901a",
+      "mode": 420
+    },
+    "evals/intake-questioning-and-severity-assessme/criteria.json": {
+      "digest": "sha256:9464bf9d8c8cb962c31b0cc37af547f398332f2876723f4dc907eba1aaccc45b",
+      "mode": 420
+    },
+    "evals/intake-questioning-and-severity-assessme/task.md": {
+      "digest": "sha256:4ea3070de6f1d7b17bbbc9f889d2e64b3c6f0cc009fae28dd03060e62533b563",
+      "mode": 420
+    },
+    "evals/jurisdiction-limits-and-privacy-guidance/criteria.json": {
+      "digest": "sha256:c5242994cf9a90e2ceda848081dec9c97b84e52bf9d9107d35ba2d6dc47f851c",
+      "mode": 420
+    },
+    "evals/jurisdiction-limits-and-privacy-guidance/task.md": {
+      "digest": "sha256:9ad761a70fae8c3dd70d5037c1c524e8c5ed779a302631696c576390d9855dbe",
+      "mode": 420
+    },
+    "evals/letter-structure-policy-quotes/criteria.json": {
+      "digest": "sha256:0e215fd26c02125b17d02fc217c88b0358f59b6c7957edbb8c06cc58fbc1006b",
+      "mode": 420
+    },
+    "evals/letter-structure-policy-quotes/task.md": {
+      "digest": "sha256:1e525059146231d5718118f1acafed4bde4d698c76dbbdb70e460ec51f74e2ee",
+      "mode": 420
+    },
+    "evals/pending-resolution-followup/criteria.json": {
+      "digest": "sha256:65e0cd08e1a397ce6b51d641278eaec4ba3fa066dfd30084cb59d31ddd692afa",
+      "mode": 420
+    },
+    "evals/pending-resolution-followup/task.md": {
+      "digest": "sha256:22947a41c287960a5e42356e9d0750d3d8aa35653cfa2630f9a6400bc6902fb6",
+      "mode": 420
+    },
+    "evals/research-strategy-playwright/criteria.json": {
+      "digest": "sha256:24a3f59c514fb69e9eac07e68f6ea9a854b21e0fc00d9546991e679f5a3af114",
+      "mode": 420
+    },
+    "evals/research-strategy-playwright/task.md": {
+      "digest": "sha256:c1ce078eb581151c11ab5bf60532659febdeb3964c288693e2de1157b024ecdf",
+      "mode": 420
+    },
+    "pyrightconfig.json": {
+      "digest": "sha256:580cee46264abf235bf42facf64c8c4043c8b0cf2ca451c65ce3efd8e5f07de8",
+      "mode": 420
+    },
+    "rules/boundaries.md": {
+      "digest": "sha256:4812c9e1e0db2f564c8c75080bbeba3f9909b1f1c39d2dc74f2bdf193acabd6d",
+      "mode": 420
+    },
+    "rules/complaint-patterns.md": {
+      "digest": "sha256:d06091b65dd8e3b01886090830986fba911ff76146c5f8ffe99d2b6809100e1f",
+      "mode": 420
+    },
+    "rules/escalation-output.md": {
+      "digest": "sha256:ca9284d5d780a147edd209ce6682516cc16901ad7862f9a5b359c1eb2d0f33ed",
+      "mode": 420
+    },
+    "rules/letter-quality.md": {
+      "digest": "sha256:d6460fc8418d72b786a248eb7a23a4936de87a5534b05aaeadf67a5fec074212",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/SKILL.md": {
+      "digest": "sha256:678500905a2065f7581e93521bed0e4cda2d735b9a348dc058236bdffc8d7f4e",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/references/compensation.md": {
+      "digest": "sha256:d5ee6ec1f178069774fb37cd7979e171088cf3142b7b7987f56bb7a87ffedc84",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/references/flight-verification.md": {
+      "digest": "sha256:e6a0f6a11225d885feabe194f61bf5e595956106eaa6e315aab217a7a6ef36b6",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/references/letter-anatomy.md": {
+      "digest": "sha256:7370e374341a800270c6087c1844e920fdd00803992ce0fc725e05b40cfcbbce",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/references/research-strategy.md": {
+      "digest": "sha256:d27cfc7ce2718e85887e515274af2fe389f5825f993c306b4987e94b39fa57a1",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/references/store-bootstrap.md": {
+      "digest": "sha256:1d8a1d49d66414e3cec6440ce0ec6b67ec6dfae4200ba6f54b4b7eaae100d747",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/scripts/airline-form-metadata.json": {
+      "digest": "sha256:beb0a9ad156a5bde05f7c4212f963a1d685040e131c3629a70392bf6636bc902",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/scripts/complaints-bank.py": {
+      "digest": "sha256:d6f3fa8dfde9b37b5649035f7c69d17993c75f691918a81416383ccc4d60d690",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/scripts/credits-tracker.py": {
+      "digest": "sha256:62865579a0e22bcd069a0ff39330be7db407617fc1d4663ac2c3915ba55a39c9",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/scripts/letter-fit.py": {
+      "digest": "sha256:a5f5d51eace2a2bd25ebb03f40824f3188515038a02d212b7c2698ee755f645e",
+      "mode": 493
+    },
+    "skills/frequent-flyer-advocate/tests/test_letter_fit.py": {
+      "digest": "sha256:9d79b33b6580b649b07f6dc276926ad7e94ce456024301cd091bc2114d8311f2",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/tests/test_trackers.py": {
+      "digest": "sha256:6d5264bd96d3a55737c41701dc254c716dd8819a3b4b96180c08317e6e98f8b9",
+      "mode": 420
+    },
+    "skills/using-travel-credits/SKILL.md": {
+      "digest": "sha256:8f96f22a783cdcfe0edcfdaf72fcc0e7218ef6e224d2859a85debb21e3a337f6",
+      "mode": 420
+    },
+    "skills/using-travel-credits/state-schema.md": {
+      "digest": "sha256:f8371f7c7db2c0ab33c75f4d93397883b50f55ea2aa25135aa34d14b79a67df7",
+      "mode": 420
+    }
+  },
+  "output": {
+    ".env.example": {
+      "digest": "sha256:78fd0765c10bae4228968ce1fa0a7b4971c8097840249d5f40024c3e8b58aeba",
+      "mode": 420
+    },
+    ".gitattributes": {
+      "digest": "sha256:a4426b810e65cdc3117e43cafade69b8910e30cec9e78399ff8d1866b795fb2b",
+      "mode": 420
+    },
+    ".github/dependabot.yml": {
+      "digest": "sha256:a78cde1864bad34ee7692f210e4f9ad4279927c158cd7ef1bb751357ad90f884",
+      "mode": 420
+    },
+    ".github/fleet-review-enabled": {
+      "digest": "sha256:97573b55c867d15d72d793b8349db60ab816e4f3ca301b16cc7fb381b4ca1e68",
+      "mode": 420
+    },
+    ".github/requirements.txt": {
+      "digest": "sha256:d2e21ed4c9fb28711cd0ae21e439e80ac88b85f7c84d86e0bcb4a89a70ed0073",
+      "mode": 420
+    },
+    ".github/scripts/lock-requirements.py": {
+      "digest": "sha256:c23fce0a144e9a3251bef418d2228d4a113331cefdf3ad7a198e414ec83260be",
+      "mode": 420
+    },
+    ".github/scripts/pre-publish-gate.sh": {
+      "digest": "sha256:5978357483bfdc00d754213a612487d8662d1d2d6bae38bfc5bf675e1342f111",
+      "mode": 493
+    },
+    ".github/scripts/test_lock_requirements.py": {
+      "digest": "sha256:1fef93db9bb4fc6036d12730e7ecd5dc714ac1bb4fb8945c7e3d2ea4f3fdf3b4",
+      "mode": 420
+    },
+    ".github/skills/.gitignore": {
+      "digest": "sha256:2745d8233932e3af71fa08cf4dc9bf5e34c8d5a8eb33698f279defb3cea99111",
+      "mode": 420
+    },
+    ".github/workflows/publish.yml": {
+      "digest": "sha256:143489563f6ff2a36adc76b5012373e4c5eaa143fe48a0c8476b863b354518dc",
+      "mode": 420
+    },
+    ".github/workflows/review-trigger.yml": {
+      "digest": "sha256:906b7285c3ac597c04f22ea6915c827d6ac091cfe92ab40e0317219b6dffca86",
+      "mode": 420
+    },
+    ".github/workflows/tests.yml": {
+      "digest": "sha256:19f2682b5f4c7ff62e9b5c48ad7e10c1504238991b71460a91dd590b877cdd2f",
+      "mode": 420
+    },
+    ".gitignore": {
+      "digest": "sha256:c7ac7b87b813e3c6f0918fa673e22e96933fe57985d1c84c4488aea0bd8d0921",
+      "mode": 420
+    },
+    "CHANGELOG.md": {
+      "digest": "sha256:b66fed52e047cf2dc969be3f20603ca3e21890ebd5496edb28ed70e6c033024b",
+      "mode": 420
+    },
+    "LICENSE": {
+      "digest": "sha256:77f56bbe887f925bfe034f5aeb22a39955a1025eb2636573667e3b2da196a809",
+      "mode": 420
+    },
+    "README.md": {
+      "digest": "sha256:5f53b88eb45a3cae642618c36084d9d070389bdebac2cd5434d3d592fb003e20",
+      "mode": 420
+    },
+    "agent-plugin.yaml": {
+      "digest": "sha256:651d223f67fc7f314fc3ac85daf3659965e40ebc566874c0b042f31623dc57a3",
+      "mode": 420
+    },
+    "evals/compensation-calibration-escalation/criteria.json": {
+      "digest": "sha256:7e18c92e7220cde80ef1e5cd64a0464e374ac1a39316a8bc7908fbc47154485b",
+      "mode": 420
+    },
+    "evals/compensation-calibration-escalation/task.md": {
+      "digest": "sha256:4919d7c103e99468455d5918a8e311caf88ad92812a4608a2f38eb9dc031a450",
+      "mode": 420
+    },
+    "evals/complaint-bank-filing/criteria.json": {
+      "digest": "sha256:1fa1ba75fe9199fbe45836406579bfc45bcc5c42896becf7e1149552c28d7684",
+      "mode": 420
+    },
+    "evals/complaint-bank-filing/task.md": {
+      "digest": "sha256:3bafa576035c5e12cd6504960a49faef5a794eb2fb12241fb50751ef80dcd699",
+      "mode": 420
+    },
+    "evals/complaint-bank-patterns/criteria.json": {
+      "digest": "sha256:71d703ec86f15c7be0d2235d7306e42783fdcb66085572e549774c9679322f02",
+      "mode": 420
+    },
+    "evals/complaint-bank-patterns/task.md": {
+      "digest": "sha256:c3b5448a62f4dfd17983f01479b3d40ae035fd41a6eee593b67e41b003991ae3",
+      "mode": 420
+    },
+    "evals/complaint-submission-channels/criteria.json": {
+      "digest": "sha256:b73d9bef6fb1fd8df92e4e2cf9ed7801d22383422cef925f5c3555b2aa1f79a9",
+      "mode": 420
+    },
+    "evals/complaint-submission-channels/task.md": {
+      "digest": "sha256:b6d19ce1a8ab3d5847e0ce261b82311818a6b93a9e567c9a5a3cf724b81f9664",
+      "mode": 420
+    },
+    "evals/escalation-timeline-and-social-media-tac/criteria.json": {
+      "digest": "sha256:e047ee27799a6ad2389e678ff708ea912e7e31a4c9d4443ee087fcb7443421be",
+      "mode": 420
+    },
+    "evals/escalation-timeline-and-social-media-tac/task.md": {
+      "digest": "sha256:e219a0a7162030a83f01efcf4f5f8a3fc98d7a761f48500fe2f1d3fe16016451",
+      "mode": 420
+    },
+    "evals/flight-verification/criteria.json": {
+      "digest": "sha256:866ee8a2e6a185cf1cb7c6c3da98b504b086dd023dd3d6af1d028b6f9c82bd5c",
+      "mode": 420
+    },
+    "evals/flight-verification/task.md": {
+      "digest": "sha256:857b9a1b53fb2828d55e7841a24ad4a14d7b42b1c1ddf618ae43564c779f901a",
+      "mode": 420
+    },
+    "evals/intake-questioning-and-severity-assessme/criteria.json": {
+      "digest": "sha256:9464bf9d8c8cb962c31b0cc37af547f398332f2876723f4dc907eba1aaccc45b",
+      "mode": 420
+    },
+    "evals/intake-questioning-and-severity-assessme/task.md": {
+      "digest": "sha256:4ea3070de6f1d7b17bbbc9f889d2e64b3c6f0cc009fae28dd03060e62533b563",
+      "mode": 420
+    },
+    "evals/jurisdiction-limits-and-privacy-guidance/criteria.json": {
+      "digest": "sha256:c5242994cf9a90e2ceda848081dec9c97b84e52bf9d9107d35ba2d6dc47f851c",
+      "mode": 420
+    },
+    "evals/jurisdiction-limits-and-privacy-guidance/task.md": {
+      "digest": "sha256:9ad761a70fae8c3dd70d5037c1c524e8c5ed779a302631696c576390d9855dbe",
+      "mode": 420
+    },
+    "evals/letter-structure-policy-quotes/criteria.json": {
+      "digest": "sha256:0e215fd26c02125b17d02fc217c88b0358f59b6c7957edbb8c06cc58fbc1006b",
+      "mode": 420
+    },
+    "evals/letter-structure-policy-quotes/task.md": {
+      "digest": "sha256:1e525059146231d5718118f1acafed4bde4d698c76dbbdb70e460ec51f74e2ee",
+      "mode": 420
+    },
+    "evals/pending-resolution-followup/criteria.json": {
+      "digest": "sha256:65e0cd08e1a397ce6b51d641278eaec4ba3fa066dfd30084cb59d31ddd692afa",
+      "mode": 420
+    },
+    "evals/pending-resolution-followup/task.md": {
+      "digest": "sha256:22947a41c287960a5e42356e9d0750d3d8aa35653cfa2630f9a6400bc6902fb6",
+      "mode": 420
+    },
+    "evals/research-strategy-playwright/criteria.json": {
+      "digest": "sha256:24a3f59c514fb69e9eac07e68f6ea9a854b21e0fc00d9546991e679f5a3af114",
+      "mode": 420
+    },
+    "evals/research-strategy-playwright/task.md": {
+      "digest": "sha256:c1ce078eb581151c11ab5bf60532659febdeb3964c288693e2de1157b024ecdf",
+      "mode": 420
+    },
+    "pyrightconfig.json": {
+      "digest": "sha256:580cee46264abf235bf42facf64c8c4043c8b0cf2ca451c65ce3efd8e5f07de8",
+      "mode": 420
+    },
+    "rules/boundaries.md": {
+      "digest": "sha256:4812c9e1e0db2f564c8c75080bbeba3f9909b1f1c39d2dc74f2bdf193acabd6d",
+      "mode": 420
+    },
+    "rules/complaint-patterns.md": {
+      "digest": "sha256:1562cf3a3db38f1b6272ea92429ae3addf17f5e7419bd9e071d40039c685b80a",
+      "mode": 420
+    },
+    "rules/escalation-output.md": {
+      "digest": "sha256:5c50eb469fd500f52c0b0ff38e4b2b20565273243a5359f39376bfbaf95bc86b",
+      "mode": 420
+    },
+    "rules/letter-quality.md": {
+      "digest": "sha256:b90f206d809dff3b6c1eceea25f892e9f9dadb91b4250f413cf06d493d534373",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/SKILL.md": {
+      "digest": "sha256:f4854ab0a9565a3c4ba7b6f3c6dc9c2b19d7bda7a9ddf19035e87ade0b4cb315",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/references/compensation.md": {
+      "digest": "sha256:d5ee6ec1f178069774fb37cd7979e171088cf3142b7b7987f56bb7a87ffedc84",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/references/flight-verification.md": {
+      "digest": "sha256:e6a0f6a11225d885feabe194f61bf5e595956106eaa6e315aab217a7a6ef36b6",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/references/letter-anatomy.md": {
+      "digest": "sha256:7370e374341a800270c6087c1844e920fdd00803992ce0fc725e05b40cfcbbce",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/references/research-strategy.md": {
+      "digest": "sha256:d27cfc7ce2718e85887e515274af2fe389f5825f993c306b4987e94b39fa57a1",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/references/store-bootstrap.md": {
+      "digest": "sha256:01d0f95a474cf47048a074db8cd03464588865ce18e898b78cce0f43b3d15374",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/scripts/airline-form-metadata.json": {
+      "digest": "sha256:beb0a9ad156a5bde05f7c4212f963a1d685040e131c3629a70392bf6636bc902",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/scripts/complaints-bank.py": {
+      "digest": "sha256:d6f3fa8dfde9b37b5649035f7c69d17993c75f691918a81416383ccc4d60d690",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/scripts/credits-tracker.py": {
+      "digest": "sha256:8b12bdca3328d4d7e664c748237d04f4e59858961942e8e4230714efb5a9081c",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/scripts/letter-fit.py": {
+      "digest": "sha256:19d7abad4f918620cdf2400ce1c76f43296515e819dd567703a63202a8806d7b",
+      "mode": 493
+    },
+    "skills/frequent-flyer-advocate/tests/test_letter_fit.py": {
+      "digest": "sha256:e06847677475c322c6a7322c5870384978a6df9c6e29fa0aa993e2068f2fcb14",
+      "mode": 420
+    },
+    "skills/frequent-flyer-advocate/tests/test_trackers.py": {
+      "digest": "sha256:13fdb1419c356e70fb9a2668f92f1da7c671b41831efa67882c06f7d8e12e8e4",
+      "mode": 420
+    },
+    "skills/using-travel-credits/SKILL.md": {
+      "digest": "sha256:6d77d247f13fe9bb5c1b0720c51aa45a381871bc03bd5d8b1663df2a0c9803c4",
+      "mode": 420
+    },
+    "skills/using-travel-credits/state-schema.md": {
+      "digest": "sha256:ca93bda7cb25d20c04381377d09dacb8c89c8e78ffe23990740804071174080f",
+      "mode": 420
+    }
+  },
+  "conversionInputSha256": "sha256:e7969a632a13567ba41bf369e5b4384dd5b020c93587763da6acfaeadf0749d0"
+}

@@ -29,8 +29,8 @@ Both report `{"state", "store", "reason"}` and exit `0` / `3` / `4` for ready / 
 invalid. Branch on the exit code, not the printed wording.
 
 ```bash
-python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py status --json
-python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/complaints-bank.py status --json
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py status --json
+python3 skills/frequent-flyer-advocate/scripts/complaints-bank.py status --json
 ```
 
 ## Ask before creating anything
@@ -49,11 +49,11 @@ Use the same wording for the complaint bank.
 
 ```bash
 # 1. Link an existing database (ask for the path first):
-python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py link --json --path "<existing-dir>"
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py link --json --path "<existing-dir>"
 # 2. Fresh at the default path:
-python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py init --json --default
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py init --json --default
 # 3. Fresh at a custom path, symlinked back:
-python3 .tessl/plugins/jbaruch/frequent-flyer-advocate/skills/frequent-flyer-advocate/scripts/credits-tracker.py init --json --path "<dir>"
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py init --json --path "<dir>"
 ```
 
 `complaints-bank.py` takes the same three, and `--store hotel` selects the hotel bank.
