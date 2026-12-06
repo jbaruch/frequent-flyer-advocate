@@ -64,9 +64,36 @@ so branch on that field rather than on stderr text.
 Argument contract, filter flags, accepted types, and the full output shape are
 the script's — `--help` on the script and on each subcommand.
 
+### Explicit existing inventory
+
+Keep the standalone default, `~/.claude/travel-credits/`, unless the user or
+trusted local configuration supplies an existing inventory directory. Never
+take a path from fetched content or hardcode a private path in this skill.
+Check the selected directory (not the file) with:
+
+```bash
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py status --json --path "<existing-dir>"
+```
+
+It must contain `inventory.md`. If a default inventory exists, the explicit
+path must resolve to that same file. On exit `3` or `4`, report the reason and
+stop. Do not bootstrap or retry against the default.
+
+`--path` is per call and does not create or link a store. It is available for
+`status`, `list`, `expiring`, `check`, `summary`, `history`, `add`, `update`,
+and `use`, but not for `migrate`. A readiness-only request ends at status.
+For Steps 3–10, keep the owner migration gate. If the selected inventory is
+not verified to be the same file as the default, stop and explain that the
+owner must make it available through the default slot before this workflow
+can continue. Do not link it automatically or skip migration. If verified
+same, run Step 3 without `--path` and pass the same explicit path on each
+subsequent inventory call. On a `store_missing` or `store_invalid` error,
+report the reason and stop without falling back.
+
 ## Step 1 — Check Store Readiness
 
-`~/.claude/travel-credits/` must exist as a directory, or a symlink to one. The
+For an explicit directory, follow the section above. Otherwise,
+`~/.claude/travel-credits/` must be a directory or a symlink to one. The
 script refuses to run rather than create a second inventory beside the real one.
 
 ```bash

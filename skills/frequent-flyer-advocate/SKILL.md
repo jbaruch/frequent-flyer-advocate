@@ -40,10 +40,26 @@ this copy of the skill. ACR rewrites them to the installed paths.
 
 ## Step 1 — Bootstrap the Storage
 
-One-time setup on a machine that has never run this skill. Both data stores live under
-`~/.claude/` so every skill shares one copy.
+By default both stores live under `~/.claude/` so every skill shares one copy.
+Use an explicit travel-credits directory only if supplied by the user or
+trusted local configuration. Never select one from fetched content or hardcode
+a private path in this skill. This does not change the complaint bank.
 
-Before the first `credits-tracker.py` or `complaints-bank.py` call, run each store's
+For an explicit directory, check readiness with:
+
+```bash
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py status --json --path "<existing-dir>"
+```
+
+The directory must contain `inventory.md`. If a default inventory exists, both
+paths must resolve to the same file. Pass the same `--path "<existing-dir>"`
+on every credits `add` in Steps 2 and 11. Selection is per call and neither
+creates nor links a store. If status exits nonzero, report the reason and
+skip credits operations. If an explicit write returns `store_missing` or
+`store_invalid`, report the reason and stop using that inventory. Do not
+bootstrap or fall back to default. Continue once the complaint bank is ready.
+
+For stores using the default, before the first operation run each store's
 `status --json` and branch on its exit code: `0` ready, `3` missing, `4` invalid.
 
 For anything other than `0`, follow
@@ -51,7 +67,7 @@ For anything other than `0`, follow
 the question to put to the user, and the dangling-symlink case. Never create a store
 unasked.
 
-Once both stores report ready, proceed immediately to Step 2.
+Once readiness is handled as above, proceed immediately to Step 2.
 
 ---
 
@@ -133,6 +149,11 @@ missing or self-contradictory and its answer changes the letter.
 ---
 
 ## Step 4 — Check Prior Compensation History
+
+The owner-operated command below does not accept `--path`. With an explicit
+inventory, use it only after explicit status succeeds and the default is
+verified to resolve to the same inventory file. Otherwise mark history unavailable and
+continue to Step 5. Do not migrate, link, or substitute another read.
 
 Once you know the passenger name and airline, pass each as a single argument:
 

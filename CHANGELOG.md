@@ -1,5 +1,9 @@
 # Changelog
 
+### Fixed
+
+- Reuse an explicitly selected existing travel-credit inventory across agent sessions.
+
 ## 0.9.43 — 2026-12-04
 
 - feat(acr): convert the FFA producer package (#58)
