@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.9.44 — 2026-12-06
+
 ### Fixed
 
 - Reuse an explicitly selected existing travel-credit inventory across agent sessions.

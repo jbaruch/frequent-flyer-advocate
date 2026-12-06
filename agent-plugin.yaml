@@ -1,7 +1,7 @@
 # Original name: "jbaruch/frequent-flyer-advocate"
 schemaVersion: 1
 name: jbaruch/frequent-flyer-advocate
-version: 0.9.43
+version: 0.9.44
 description: Write professional, persuasive complaint letters to US airlines emphasizing loyalty status, DOT regulations, and airline commitments.
 source:
     repository: https://github.com/jbaruch/frequent-flyer-advocate
