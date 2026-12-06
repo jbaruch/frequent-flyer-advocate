@@ -224,6 +224,108 @@ def test_link_to_dir_without_inventory_is_rejected():
 
 # ── status subcommand + regular-file init guard ───────────────────────────────
 
+def test_explicit_store_shared_across_independent_home_slots():
+    shared = Path(fresh_home())
+    inventory = shared / "inventory.md"
+    legacy = _prior_row(1, kind="COMP", value="400 miles", version=1)
+    inventory.write_text(_prior_content(active=[legacy]))
+    home_a, home_b = fresh_home(), fresh_home()
+    path_args = ["--path", str(shared), "--json"]
+
+    status = run(CREDITS, ["status", *path_args], home_a)
+    assert status.returncode == 0, status.stderr
+    assert json.loads(status.stdout)["store"] == str(shared.resolve())
+
+    add = run(CREDITS, ["add", "--type", "ECREDIT", "--description", "Offline fixture",
+                        "--value", "42", "--airline", "DL", *path_args], home_a)
+    assert add.returncode == 0, add.stderr
+    listed = run(CREDITS, ["list", *path_args], home_b)
+    assert listed.returncode == 0, listed.stderr
+    [credit] = json.loads(listed.stdout)["credits"]
+    assert credit["description"] == "Offline fixture"
+    assert legacy in inventory.read_text()  # Ordinary writes and reads leave legacy rows alone.
+
+    migrated = run(CREDITS, ["migrate", *path_args], home_a)
+    assert migrated.returncode == 0, migrated
+    report = _json_out(migrated)
+    assert report["changed"] and report["unconsumable"] == 0
+    assert [row["id"] for row in report["deposits_relocated"]] == [1]
+    assert vline(1) not in inventory.read_text()
+
+    after = inventory.read_bytes()
+    prior = run(CREDITS, ["prior-compensation", *_SCOPE, *path_args], home_b)
+    assert prior.returncode == 0 and not prior.stderr, prior
+    result = _json_out(prior)
+    assert result["credits"] == [credit]
+    assert [row["id"] for row in result["deposits"]] == [1]
+    assert inventory.read_bytes() == after
+
+    for home in (home_a, home_b):
+        assert not (Path(home) / ".claude").exists()
+        assert run(CREDITS, ["status"], home).stdout.strip() == "missing"
+
+
+def test_explicit_store_rejects_bad_paths_without_falling_back_or_creating():
+    home = fresh_home()
+    root = Path(fresh_home())
+    (root / "file").touch()
+    (root / "empty").mkdir()
+    (root / "dangling").symlink_to(root / "absent")
+    for path, status_code in ((root / "absent", 3), (root / "file", 4),
+                              (root / "empty", 4), (root / "dangling", 4), (" ", 4)):
+        args = ["--path", str(path), "--json"]
+        status = run(CREDITS, ["status", *args], home)
+        assert status.returncode == status_code, status.stdout
+        assert json.loads(status.stdout)["state"] == ("missing" if status_code == 3 else "invalid")
+        add = run(CREDITS, ["add", "--type", "ECREDIT", "--description", "Wrong store",
+                            "--value", "42", *args], home)
+        assert add.returncode == 2, add.stdout
+        error = "store_missing" if status_code == 3 else "store_invalid"
+        assert _json_out(add)["error"] == error
+        migrate = run(CREDITS, ["migrate", *args], home)
+        assert migrate.returncode == 2 and _json_out(migrate)["error"] == error, migrate
+        prior = run(CREDITS, ["prior-compensation", *_SCOPE, *args], home)
+        assert prior.returncode == status_code and _json_out(prior) == {"error": error}, prior
+        assert str(root) not in prior.stdout + prior.stderr
+    assert not (Path(home) / ".claude").exists()
+    assert not (root / "absent").exists()
+    assert not list((root / "empty").iterdir())
+
+
+def test_explicit_store_rejects_different_default_inventory_but_allows_alias():
+    home = fresh_home()
+    shared = Path(fresh_home())
+    inventory = shared / "inventory.md"
+    inventory.write_text(_load_tracker().EMPTY_INVENTORY)
+    before = inventory.read_bytes()
+    init = run(CREDITS, ["init", "--default"], home)
+    assert init.returncode == 0, init.stderr
+    default = Path(store_path(home, "travel-credits"))
+    alias = shared / "alias"
+    alias.symlink_to(default, target_is_directory=True)
+    same = run(CREDITS, ["status", "--path", str(alias), "--json"], home)
+    assert same.returncode == 0, same.stdout
+    assert json.loads(same.stdout)["store"] == str(default.resolve())
+
+    default_before = (default / "inventory.md").read_bytes()
+    conflict = run(CREDITS, ["status", "--path", str(shared), "--json"], home)
+    assert conflict.returncode == 4, conflict.stdout
+    assert "different inventory" in json.loads(conflict.stdout)["reason"]
+    conflict = run(CREDITS, ["add", "--type", "ECREDIT", "--description", "Wrong store",
+                             "--value", "42", "--path", str(shared)], home)
+    assert conflict.returncode == 2, conflict.stdout
+    for command, code in ((["migrate"], 2), (["prior-compensation", *_SCOPE], 4)):
+        conflict = run(CREDITS, [*command, "--json", "--path", str(shared)], home)
+        assert conflict.returncode == code, conflict
+        assert _json_out(conflict)["error"] == "store_invalid"
+        if code == 4:
+            assert _json_out(conflict) == {"error": "store_invalid"}
+            assert str(shared) not in conflict.stdout + conflict.stderr
+            assert str(default) not in conflict.stdout + conflict.stderr
+    assert inventory.read_bytes() == before
+    assert (default / "inventory.md").read_bytes() == default_before
+
+
 def test_status_reports_missing_ready_invalid():
     for script, sub, read_cmd in STORES:
         home = fresh_home()
@@ -2109,17 +2211,45 @@ def _prior_row(row_id, kind="ECREDIT", value="50", passenger="Test Pilot",
             f"- **Airline**: {airline}\n{extra}")
 
 
-def _prior_inventory(home, **sections):
+def _prior_content(**sections):
     tracker = _load_tracker()
     content = tracker.EMPTY_INVENTORY
     for name, rows in sections.items():
         start, _ = tracker.section_markers(name)
         offset = content.index("\n", content.index(start)) + 1
         content = content[:offset] + "\n" + "\n".join(rows) + "\n" + content[offset:]
+    return content
+
+
+def _prior_inventory(home, **sections):
     inventory = Path(store_path(home, "travel-credits")) / "inventory.md"
     inventory.parent.mkdir(parents=True)
-    inventory.write_text(content)
+    inventory.write_text(_prior_content(**sections))
     return inventory
+
+
+def test_explicit_prior_compensation_migrates_but_refuses_an_unconsumable_store():
+    shared = Path(fresh_home())
+    home_a, home_b = fresh_home(), fresh_home()
+    inventory = shared / "inventory.md"
+    newer = _prior_row(2, version=CURRENT_SCHEMA + 1, passenger="Out of scope")
+    inventory.write_text(_prior_content(
+        active=[_prior_row(1, version=PRIOR_SCHEMA)], archive=[newer]))
+    path_args = ["--path", str(shared)]
+
+    status = run(CREDITS, ["status", "--json", *path_args], home_a)
+    assert status.returncode == 0, status
+    prior = run(CREDITS, _PRIOR + _SCOPE + path_args, home_b)
+    assert prior.returncode == 5, prior
+    assert _json_out(prior) == {"error": "unconsumable_records",
+                               "unconsumable": 1, "skipped_newer": 1, "unreadable": 0}
+    assert str(shared) not in prior.stdout + prior.stderr
+    assert "Out of scope" not in prior.stdout + prior.stderr
+    after = inventory.read_text()
+    assert vline(PRIOR_SCHEMA) not in after and vline(CURRENT_SCHEMA) in after
+    assert newer in after
+    for home in (home_a, home_b):
+        assert not (Path(home) / ".claude").exists()
 
 
 def test_prior_compensation_migrates_once_and_matches_standalone_views():

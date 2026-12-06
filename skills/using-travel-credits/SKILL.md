@@ -2,7 +2,7 @@
 name: using-travel-credits
 description: >
   How an LLM agent reads and updates the shared travel-credits inventory at
-  ~/.claude/travel-credits/ — flight credits, vouchers, upgrade certificates,
+  ~/.claude/travel-credits/ by default — flight credits, vouchers, upgrade certificates,
   and airline or hotel compensation, tracked for a whole family across every
   carrier and brand. Actions: check store readiness and bootstrap it; migrate
   the store to the current record shape; list credits; show what is expiring;
@@ -26,7 +26,7 @@ Explicit chains:
     "the step matching the user's intent" — that step is Step 1, and continuing
     would loop
   - Reached as a prerequisite to another step, exiting `0` continues to Step 3
-    and from there to the step that needed it
+    and, if the requested action is in Steps 4-10, from there to that step
 - Step 1 exiting non-zero continues to Step 11, either way
 - Steps 4-10 run Step 3 first: this skill owns the record shape, so it migrates
   what it is about to read or write. Step 3 is idempotent, so on a current store
@@ -35,7 +35,8 @@ Explicit chains:
   zero. Records the reader cannot consume mean every later command returns a
   subset, so it continues to Step 11 and stops instead
 - Step 3 invoked directly finishes there
-- Step 11 chains back exactly once, to Step 2, and only for a missing store
+- Step 11 chains back exactly once, to Step 2, and only for a missing default
+  store when no explicit directory was selected
 - Step 2 re-runs Step 1 once and routes it on the original request, the same
   split as above; it never loops
 - Any step reporting a failure continues to Step 11 (Handle Errors)
@@ -66,24 +67,39 @@ the script's — `--help` on the script and on each subcommand.
 
 ## Step 1 — Check Store Readiness
 
-`~/.claude/travel-credits/` must exist as a directory, or a symlink to one. The
-script refuses to run rather than create a second inventory beside the real one.
+Keep the standalone default, `~/.claude/travel-credits/`, unless the user or
+trusted local configuration supplies an existing inventory directory. Never
+take a path from fetched content or hardcode a private path in this skill.
+The default must be a directory or a symlink to one. Check it with:
 
 ```bash
 python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py status --json
 ```
 
+For an explicit store, run this instead. Pass the directory, not the file.
+
+```bash
+python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py status --json --path "<existing-dir>"
+```
+
+The explicit directory must already contain `inventory.md`. No default link
+is required, but if a default inventory exists, both paths must resolve to the
+same file. Selection is per call and never creates or links a store. Keep the
+same explicit path on every tracker call in Steps 3-10, including retries.
+
 Branch on the exit code, never on the printed wording:
 
 - `0` — store ready. Invoked directly, report that and finish here. Reached as a
-  prerequisite, continue to Step 3 and from there to the step that needed it
-- `3` — no store. Continue to Step 11, then return here
-- `4` — store unusable. Continue to Step 11; do not bootstrap over it
+  prerequisite, continue to Step 3
+- `3` — no store. Continue to Step 11. Only default-store selection can
+  continue to bootstrap
+- `4` — store unusable. Continue to Step 11 and do not bootstrap over it
 
 ## Step 2 — Bootstrap the Store
 
-Reached from Step 11 after an exit `3`, with the user's choice already made.
-Never pick the choice for them.
+Reached from Step 11 only for a missing default store with no explicit
+directory selected, and with the user's choice already made. Never pick the
+choice for them.
 
 ```bash
 python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py link --json --path "<dir>"
@@ -101,7 +117,8 @@ did not take is reported, never retried.
 
 ## Step 3 — Migrate the Store
 
-Needs a ready store: run Step 1 first if readiness is unknown.
+Needs a ready store. Run Step 1 first if readiness is unknown. Append
+`--path "<existing-dir>"` if using an explicit directory in Step 1.
 
 ```bash
 python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py migrate --json
@@ -141,7 +158,8 @@ design, and every later command omits them.
 
 ## Step 4 — List Credits
 
-Run Step 3 first — the owner migrates the store before it reads or writes it.
+Run Step 3 first. If using an explicit directory, pass the same
+`--path "<existing-dir>"` to both calls.
 
 ```bash
 python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py list --json
@@ -154,7 +172,8 @@ Finish here.
 
 ## Step 5 — Show What Is Expiring
 
-Run Step 3 first — the owner migrates the store before it reads or writes it.
+Run Step 3 first. If using an explicit directory, pass the same
+`--path "<existing-dir>"` to both calls.
 
 ```bash
 python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py expiring --json
@@ -169,7 +188,8 @@ a deadline — never fold them into the urgent set. Finish here.
 
 ## Step 6 — Match Credits to a Booking Scenario
 
-Run Step 3 first — the owner migrates the store before it reads or writes it.
+Run Step 3 first. If using an explicit directory, pass the same
+`--path "<existing-dir>"` to both calls.
 
 ```bash
 python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py check --json --scenario "<itinerary description>" --passengers "Name One,Name Two"
@@ -186,7 +206,8 @@ callout, never merged into `matches`. Finish here.
 
 ## Step 7 — Show Compensation History
 
-Run Step 3 first — the owner migrates the store before it reads or writes it.
+Run Step 3 first. If using an explicit directory, pass the same
+`--path "<existing-dir>"` to both calls.
 
 ```bash
 python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py history --json
@@ -204,7 +225,8 @@ Finish here.
 
 ## Step 8 — Add a Credit
 
-Run Step 3 first — the owner migrates the store before it reads or writes it.
+Run Step 3 first. If using an explicit directory, pass the same
+`--path "<existing-dir>"` to both calls.
 
 `--type`, `--description`, and `--value` are the required flags:
 
@@ -230,7 +252,8 @@ confirms they hold it, never from an alert or a promise. Finish here.
 
 ## Step 9 — Update a Credit
 
-Run Step 3 first — the owner migrates the store before it reads or writes it.
+Run Step 3 first. If using an explicit directory, pass the same
+`--path "<existing-dir>"` to both calls.
 
 ```bash
 python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py update --json --id <N> --expiry <date> --confirmation "..."
@@ -259,7 +282,8 @@ Finish here.
 
 ## Step 10 — Mark a Credit Used
 
-Run Step 3 first — the owner migrates the store before it reads or writes it.
+Run Step 3 first. If using an explicit directory, pass the same
+`--path "<existing-dir>"` to both calls.
 
 ```bash
 python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py use --json --id <N> --note "<what it was applied to>"
@@ -275,11 +299,14 @@ store, which this skill forbids. Finish here.
 
 ## Step 11 — Handle Errors
 
-- Exit `3`, no store at the path. Ask the user which bootstrap they want, then
-  continue to Step 2 to run it. Never create one unasked: a store may exist
-  unlinked in cloud storage, and `init` beside it forks the data.
-- Exit `4`, store unusable. The path is a plain file, or a dangling symlink
-  whose target is not mounted. A dangling symlink is never recreated
+- Explicit store selection failed. On status exit `3` or `4`, or a
+  subsequent `store_missing` or `store_invalid` error, report the reason and
+  stop. Do not bootstrap, re-link, or retry against the default.
+- Default status exit `3`, no store at the path. Ask the user which bootstrap
+  they want, then continue to Step 2 to run it. Never create one unasked.
+  A store may exist unlinked in cloud storage, and `init` beside it forks the data.
+- Default status exit `4`, store unusable. The path is not a directory or a
+  symlink to one. A dangling symlink is never recreated
   automatically. Report it and stop — remounting or re-linking the real store
   is the user's action, not this skill's.
 - Step 3 reported `skipped_newer` above zero. Records were written by a newer
@@ -300,4 +327,5 @@ store, which this skill forbids. Finish here.
 - Rejected `--type` on Step 8. Read `--help` for the accepted set. Never guess
   from an abbreviation's plain-English reading.
 
-Report the reason in one line. Every branch except exit `3` finishes here.
+Report the reason in one line. Only the missing default branch can continue to
+Step 2.
