@@ -224,6 +224,84 @@ def test_link_to_dir_without_inventory_is_rejected():
 
 # ── status subcommand + regular-file init guard ───────────────────────────────
 
+def test_explicit_store_shared_across_independent_home_slots():
+    shared = Path(fresh_home())
+    inventory = shared / "inventory.md"
+    inventory.write_text(_load_tracker().EMPTY_INVENTORY)
+    home_a, home_b = fresh_home(), fresh_home()
+    path_args = ["--path", str(shared), "--json"]
+
+    status = run(CREDITS, ["status", *path_args], home_a)
+    assert status.returncode == 0, status.stderr
+    assert json.loads(status.stdout)["store"] == str(shared.resolve())
+
+    add = run(CREDITS, ["add", "--type", "ECREDIT", "--description", "Offline fixture",
+                        "--value", "42", *path_args], home_a)
+    assert add.returncode == 0, add.stderr
+    listed = run(CREDITS, ["list", *path_args], home_b)
+    assert listed.returncode == 0, listed.stderr
+    [credit] = json.loads(listed.stdout)["credits"]
+    assert credit["description"] == "Offline fixture"
+
+    # Only normal record changes are permitted, not the owner's migration command.
+    before = inventory.read_bytes()
+    for command in (["migrate"], ["prior-compensation", "--passenger", "A", "--airline", "DL"]):
+        denied = run(CREDITS, [*command, *path_args], home_b)
+        assert denied.returncode == 2, denied.stdout
+        assert inventory.read_bytes() == before
+
+    for home in (home_a, home_b):
+        assert not (Path(home) / ".claude").exists()
+        assert run(CREDITS, ["status"], home).stdout.strip() == "missing"
+
+
+def test_explicit_store_rejects_bad_paths_without_falling_back_or_creating():
+    home = fresh_home()
+    root = Path(fresh_home())
+    (root / "file").touch()
+    (root / "empty").mkdir()
+    (root / "dangling").symlink_to(root / "absent")
+    for path, status_code in ((root / "absent", 3), (root / "file", 4),
+                              (root / "empty", 4), (root / "dangling", 4), (" ", 4)):
+        args = ["--path", str(path), "--json"]
+        status = run(CREDITS, ["status", *args], home)
+        assert status.returncode == status_code, status.stdout
+        assert json.loads(status.stdout)["state"] == ("missing" if status_code == 3 else "invalid")
+        add = run(CREDITS, ["add", "--type", "ECREDIT", "--description", "Wrong store",
+                            "--value", "42", *args], home)
+        assert add.returncode == 2, add.stdout
+        assert "store_" in json.loads(add.stdout)["error"]
+    assert not (Path(home) / ".claude").exists()
+    assert not (root / "absent").exists()
+    assert not list((root / "empty").iterdir())
+
+
+def test_explicit_store_rejects_different_default_inventory_but_allows_alias():
+    home = fresh_home()
+    shared = Path(fresh_home())
+    inventory = shared / "inventory.md"
+    inventory.write_text(_load_tracker().EMPTY_INVENTORY)
+    before = inventory.read_bytes()
+    init = run(CREDITS, ["init", "--default"], home)
+    assert init.returncode == 0, init.stderr
+    default = Path(store_path(home, "travel-credits"))
+    alias = shared / "alias"
+    alias.symlink_to(default, target_is_directory=True)
+    same = run(CREDITS, ["status", "--path", str(alias), "--json"], home)
+    assert same.returncode == 0, same.stdout
+    assert json.loads(same.stdout)["store"] == str(default.resolve())
+
+    default_before = (default / "inventory.md").read_bytes()
+    conflict = run(CREDITS, ["status", "--path", str(shared), "--json"], home)
+    assert conflict.returncode == 4, conflict.stdout
+    assert "different inventory" in json.loads(conflict.stdout)["reason"]
+    conflict = run(CREDITS, ["add", "--type", "ECREDIT", "--description", "Wrong store",
+                             "--value", "42", "--path", str(shared)], home)
+    assert conflict.returncode == 2, conflict.stdout
+    assert inventory.read_bytes() == before
+    assert (default / "inventory.md").read_bytes() == default_before
+
+
 def test_status_reports_missing_ready_invalid():
     for script, sub, read_cmd in STORES:
         home = fresh_home()

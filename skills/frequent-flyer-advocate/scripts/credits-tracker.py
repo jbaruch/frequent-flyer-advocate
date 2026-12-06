@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
 Track flight and hotel credits, vouchers, and upgrade certificates for the whole family.
-Inventory stored globally at ~/.claude/travel-credits/inventory.md so any skill can access it.
-Run `init` first to set up storage (default or custom location like Google Drive).
+By default, inventory is stored at ~/.claude/travel-credits/inventory.md.
+Use `init` or `link` to set up that default. Status and ordinary reads and writes
+can instead take --path DIR to select an existing inventory for one command.
 
 Supports multiple passengers and issuers — the primary use is Baruch + Alice travel,
 but credits for kids, on non-Delta airlines, or on hotel brands (Hilton, Marriott, …) are
@@ -53,6 +54,7 @@ from typing import NoReturn
 
 CREDITS_DIR = os.path.join(os.path.expanduser("~"), ".claude", "travel-credits")
 INVENTORY_PATH = os.path.join(CREDITS_DIR, "inventory.md")
+EXPLICIT_STORE = False
 
 # Test seam for "today". Every expiry decision in this script reads reference_date() rather
 # than the wall clock, so a suite can freeze the reference and assert against fixed
@@ -597,12 +599,39 @@ def store_status():
     return {"state": "missing", "store": None, "reason": None}, 3
 
 
+def select_existing_store(path):
+    """Bind this invocation to an existing inventory, without changing HOME."""
+    global CREDITS_DIR, INVENTORY_PATH, EXPLICIT_STORE
+
+    if not path.strip():
+        reason = "--path must name an existing travel-credits directory"
+    else:
+        target = os.path.abspath(os.path.expanduser(path))
+        inventory = os.path.join(target, "inventory.md")
+        if not os.path.isdir(target):
+            reason = f"'{target}' is not an existing directory"
+            if not os.path.lexists(target):
+                return {"state": "missing", "store": None, "reason": reason}, 3
+        elif not os.path.isfile(inventory):
+            reason = f"'{target}' does not contain an inventory.md file"
+        elif (os.path.isfile(INVENTORY_PATH)
+              and os.path.realpath(INVENTORY_PATH) != os.path.realpath(inventory)):
+            reason = f"--path would select a different inventory than {INVENTORY_PATH}"
+        else:
+            CREDITS_DIR = target
+            INVENTORY_PATH = inventory
+            EXPLICIT_STORE = True
+            return store_status()
+    return {"state": "invalid", "store": None, "reason": reason}, 4
+
+
 def cmd_status(args):
     """Report store readiness so the skill's bootstrap doesn't reimplement the contract.
 
     Exits 0 (ready), 3 (missing), or 4 (invalid) in both output modes.
     """
-    payload, code = store_status()
+    payload, code = (store_status() if args.path is None
+                     else select_existing_store(args.path))
     if args.json:
         emit_json(payload)
         sys.exit(code)
@@ -728,7 +757,8 @@ def cmd_init(args):
 
 def read_inventory():
     require_initialized()
-    ensure_inventory()
+    if not EXPLICIT_STORE:
+        ensure_inventory()
     with open(INVENTORY_PATH, "r") as f:
         return f.read()
 
@@ -1106,9 +1136,13 @@ def write_inventory(content):
     of somebody else's.
     """
     require_initialized()
-    ensure_inventory()
-    with open(INVENTORY_PATH, "w") as f:
+    if not EXPLICIT_STORE:
+        ensure_inventory()
+    # r+ cannot recreate a selected file if it disappears after validation.
+    with open(INVENTORY_PATH, "r+" if EXPLICIT_STORE else "w") as f:
         f.write(content)
+        if EXPLICIT_STORE:
+            f.truncate()
 
 
 def is_readable_version(credit):
@@ -2231,10 +2265,14 @@ Examples:
     common.add_argument("--json", action="store_true",
                         help="Emit a JSON object on stdout instead of prose")
 
+    existing = argparse.ArgumentParser(add_help=False, parents=[common])
+    existing.add_argument("--path", metavar="DIR",
+                          help="Use an existing inventory directory for this command only")
+
     sub = parser.add_subparsers(dest="command")
 
     # list
-    ls = sub.add_parser("list", help="List active credits", parents=[common])
+    ls = sub.add_parser("list", help="List active credits", parents=[existing])
     ls.add_argument("--type", help=f"Filter by type: {', '.join(VALID_TYPES)}")
     ls.add_argument("--passenger", help="Filter by passenger name (substring match)")
     ls.add_argument("--airline", help="Filter by airline code (e.g. DL, AA, AF)")
@@ -2242,7 +2280,7 @@ Examples:
     ls.add_argument("--verbose", "-v", action="store_true", help="Show full details")
 
     # add
-    add = sub.add_parser("add", help="Add a new credit", parents=[common])
+    add = sub.add_parser("add", help="Add a new credit", parents=[existing])
     add.add_argument("--type", required=True, help=f"Credit type: {', '.join(VALID_TYPES)}")
     add.add_argument("--description", "--desc", required=True, help="Description")
     add.add_argument("--value", required=True, help="Value (dollar amount or '1 certificate')")
@@ -2254,22 +2292,22 @@ Examples:
     add.add_argument("--confirmation", help="Confirmation/reference code")
 
     # use
-    use = sub.add_parser("use", help="Mark a credit as used", parents=[common])
+    use = sub.add_parser("use", help="Mark a credit as used", parents=[existing])
     use.add_argument("--id", type=int, required=True, help="Credit ID number")
     use.add_argument("--note", help="Usage note (what it was applied to)")
 
     # expiring
-    exp = sub.add_parser("expiring", help="Show credits expiring soon", parents=[common])
+    exp = sub.add_parser("expiring", help="Show credits expiring soon", parents=[existing])
     exp.add_argument("--days", type=int, default=90, help="Days ahead to check (default: 90)")
     exp.add_argument("--passenger", help="Filter by passenger name (substring match)")
 
     # check
-    chk = sub.add_parser("check", help="Check applicable credits for a scenario", parents=[common])
+    chk = sub.add_parser("check", help="Check applicable credits for a scenario", parents=[existing])
     chk.add_argument("--scenario", required=True, help="Describe the flight scenario (include airline and route)")
     chk.add_argument("--passengers", help="Comma-separated passenger names on this trip (default: check all)")
 
     # summary
-    sm = sub.add_parser("summary", help="Summary of all credits", parents=[common])
+    sm = sub.add_parser("summary", help="Summary of all credits", parents=[existing])
     sm.add_argument("--passenger", help="Filter by passenger name (substring match)")
 
     # init
@@ -2283,13 +2321,13 @@ Examples:
     lnk.add_argument("--path", required=True, help="Path to the existing travel-credits directory")
 
     # status
-    sub.add_parser("status", help="Report store readiness: ready (0) / missing (3) / invalid (4)", parents=[common])
+    sub.add_parser("status", help="Report store readiness: ready (0) / missing (3) / invalid (4)", parents=[existing])
 
     # migrate — owner-skill operation, see cmd_migrate()
     sub.add_parser("migrate", help="Bring every record up to the current schema version (owner skill only)", parents=[common])
 
     # update — edit an existing record's fields, see cmd_update()
-    upd = sub.add_parser("update", help="Edit fields on an existing credit (details that arrive later)", parents=[common])
+    upd = sub.add_parser("update", help="Edit fields on an existing credit (details that arrive later)", parents=[existing])
     upd.add_argument("--id", type=int, required=True, help="Credit ID to update")
     upd.add_argument("--description", help="Replace the description")
     upd.add_argument("--value", help="Replace the value")
@@ -2301,7 +2339,7 @@ Examples:
     upd.add_argument("--restrictions", help="Set the restrictions text")
 
     # history — deposited compensation, see cmd_history()
-    hist = sub.add_parser("history", help="Show deposited compensation (miles/points grants) — history, not inventory", parents=[common])
+    hist = sub.add_parser("history", help="Show deposited compensation (miles/points grants) — history, not inventory", parents=[existing])
     hist.add_argument("--airline", help="Filter by airline code")
     hist.add_argument("--brand", help="Filter by hotel/loyalty brand")
     hist.add_argument("--passenger", help="Filter by passenger name (substring)")
@@ -2336,6 +2374,14 @@ Examples:
         if not args.command:
             parser.print_help()
             sys.exit(1)
+
+        if args.command not in {"status", "init", "link"} and getattr(args, "path", None) is not None:
+            status, code = select_existing_store(args.path)
+            if code:
+                print(f"ERROR: {status['reason']}", file=sys.stderr)
+                if json_mode:
+                    emit_json({"error": f"store_{status['state']}", **status})
+                sys.exit(2)
 
         {
             "list": cmd_list,
