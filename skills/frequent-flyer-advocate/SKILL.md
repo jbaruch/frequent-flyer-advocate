@@ -53,9 +53,10 @@ python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py status --json 
 
 The directory must contain `inventory.md`. If a default inventory exists, both
 paths must resolve to the same file. Pass the same `--path "<existing-dir>"`
-on every credits `add` in Steps 2 and 11. Selection is per call and neither
-creates nor links a store. If status exits nonzero, report the reason and
-skip credits operations. If an explicit write returns `store_missing` or
+on every credits `add` in Steps 2 and 11 and on the owner-operated lookup in
+Step 4. Selection is per call and neither creates nor links a store. If status
+exits nonzero, report the reason and skip credits operations.
+If an explicit write returns `store_missing` or
 `store_invalid`, report the reason and stop using that inventory. Do not
 bootstrap or fall back to default. Continue once the complaint bank is ready.
 
@@ -150,10 +151,10 @@ missing or self-contradictory and its answer changes the letter.
 
 ## Step 4 — Check Prior Compensation History
 
-The owner-operated command below does not accept `--path`. With an explicit
-inventory, use it only after explicit status succeeds and the default is
-verified to resolve to the same inventory file. Otherwise mark history unavailable and
-continue to Step 5. Do not migrate, link, or substitute another read.
+With an explicit inventory, use the owner-operated command below only after
+explicit status succeeds in Step 1, and append the same `--path "<existing-dir>"`.
+If status failed, mark history unavailable and continue to Step 5. Do not run
+a separate migration, link a store, or substitute another read.
 
 Once you know the passenger name and airline, pass each as a single argument:
 

@@ -9,7 +9,9 @@ The stateful artifact this skill owns.
 | `~/.claude/travel-credits/` | the store — a directory, or a symlink to one, commonly pointing at cloud storage |
 | `~/.claude/travel-credits/inventory.md` | the artifact — a single markdown file inside the store |
 
-The store is global rather than per-project so every consumer reaches the same copy. `CREDITS_DIR` and `INVENTORY_PATH` at the top of `credits-tracker.py` are the authority for both.
+The default store is global rather than per-project so every consumer reaches the same copy. `CREDITS_DIR` and `INVENTORY_PATH` at the top of `credits-tracker.py` define the defaults.
+
+When the user or trusted local configuration supplies an existing store directory, pass `--path "<existing-dir>"` on each call targeting it. The directory must already contain `inventory.md`. It need not be linked from the default, but if a default inventory exists, both paths must resolve to the same file. A missing, invalid, or conflicting selection is refused without creating, linking, or falling back to another store. This is store selection, not a record schema change.
 
 ## Owner
 
@@ -66,6 +68,8 @@ The heading and `Schema version` are always written. Every other field is writte
 | `frequent-flyer-advocate` | writer, caller | writes granted compensation with a direct `add`; calls the owner's `prior-compensation` command for scoped Active and Compensation History results, never reading the artifact directly |
 | `jbaruch/jbaruch-travel-policy` | caller | reaches every operation through this skill; ships no tracker of its own since its 0.7.43 |
 
+The explicit existing-store flag is supported on `status`, readers `list`, `expiring`, `check`, `summary`, and `history`, writers `add`, `update`, and `use`, and the owner operations `migrate` and `prior-compensation`. The flag changes only which store the operation uses, not who may call it. `init` and `link` have separate bootstrap semantics for their path arguments. Ordinary reads and writes do not automatically initialize or link a store or perform migration. The owner's router migrates the selected store in Step 3 before Steps 4-10 and proceeds only if the store is fully consumable.
+
 `migrate` is the owner's alone. No other skill in this table may run it, and no other write path performs one.
 
 Reads go through this skill. A direct `parse_credits()` read by a non-owner skips every record not at `SCHEMA_VERSION` and reports an empty view, which is indistinguishable from an empty store — so a caller that acts on a count must reach it through the owner, which migrates first and gates on `unconsumable`. `frequent-flyer-advocate` keeps a direct `add` because writing a new record parses nothing.
@@ -108,7 +112,7 @@ The stamp is a text-level insert, not a parse-and-reformat of the whole store. R
 
 Only the owner's tracker operation migrates. The router uses `migrate` in Step 3 and receives the full report. The advocate calls `prior-compensation --json --passenger "<name>" --airline "<code>"`, an internal owner-script entrypoint that uses the same migration implementation. It is not a router action and does not delegate migration to the calling skill.
 
-The combined command never initializes or links a store. It checks readiness first and returns exit `3` for a missing store or `4` for an invalid store path. An inventory file may be created inside an already-ready directory under the existing read contract. Damaged section boundaries return exit `5` with `invalid_section_boundaries` before migration and neither list. A legacy store with no Compensation History section is valid. If any record in Active, Archive, or Compensation History is unconsumable after migration, it returns exit `5` with `unconsumable`, `skipped_newer`, and `unreadable` counts and neither list. Completed upgrades are not rolled back. No record-level migration report is exposed by this entrypoint.
+The combined command never initializes or links a store. It checks readiness before reading and returns exit `3` for a missing store or `4` for an invalid or conflicting path. Only under the default read contract may it create an inventory file inside an already-ready directory. With `--path` it requires an existing inventory file. Damaged section boundaries return exit `5` with `invalid_section_boundaries` before migration and neither list. A legacy store with no Compensation History section is valid. If any record in Active, Archive, or Compensation History is unconsumable after migration, it returns exit `5` with `unconsumable`, `skipped_newer`, and `unreadable` counts and neither list. Completed upgrades are not rolled back. No record-level migration report is exposed by this entrypoint.
 
 In JSON mode, refusals return one error object on stdout and actionable guidance on stderr without store paths or record details. On success, the command returns `credits` and `deposits` from one migrated snapshot, with `credit_count`, `deposit_count`, and `filters`. The active list includes transferable credits for the airline; deposits must match the passenger. Both paths use a case-insensitive airline match and passenger substring matching for named passengers.
 

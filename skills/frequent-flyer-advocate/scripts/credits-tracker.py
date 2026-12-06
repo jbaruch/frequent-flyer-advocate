@@ -2,8 +2,9 @@
 """
 Track flight and hotel credits, vouchers, and upgrade certificates for the whole family.
 By default, inventory is stored at ~/.claude/travel-credits/inventory.md.
-Use `init` or `link` to set up that default. Status and ordinary reads and writes
-can instead take --path DIR to select an existing inventory for one command.
+Use `init` or `link` to set up that default. Status, ordinary reads and writes,
+and the owner's migration commands can instead take --path DIR to select an
+existing inventory for one command.
 
 Supports multiple passengers and issuers — the primary use is Baruch + Alice travel,
 but credits for kids, on non-Delta airlines, or on hotel brands (Hilton, Marriott, …) are
@@ -1837,8 +1838,11 @@ def cmd_prior_compensation(args):
     """Return both scoped views only after the owner's whole-store gate passes."""
     recovery = {
         "blank_filter": "Provide nonblank passenger and airline filters.",
-        "store_missing": "Ask the store owner to link an existing store or initialize one.",
-        "store_invalid": "Ask the store owner to repair the store location or link.",
+        "store_missing": ("Check the selected inventory directory." if args.path is not None
+                          else "Ask the store owner to link an existing store or initialize one."),
+        "store_invalid": ("Check that the selected directory contains inventory.md and does not "
+                          "conflict with an existing default inventory." if args.path is not None
+                          else "Ask the store owner to repair the store location or link."),
         "store_unavailable": "Check that the inventory is readable and the store is writable.",
         "invalid_section_boundaries": "Ask the store owner to repair the inventory section boundaries.",
         "unconsumable_records": (
@@ -1855,7 +1859,8 @@ def cmd_prior_compensation(args):
     if not args.passenger.strip() or not args.airline.strip():
         refuse(2, "blank_filter")
     try:
-        status, code = store_status()
+        status, code = (store_status() if args.path is None
+                        else select_existing_store(args.path))
         if code:
             refuse(code, f"store_{status['state']}")
 
@@ -2324,7 +2329,7 @@ Examples:
     sub.add_parser("status", help="Report store readiness: ready (0) / missing (3) / invalid (4)", parents=[existing])
 
     # migrate — owner-skill operation, see cmd_migrate()
-    sub.add_parser("migrate", help="Bring every record up to the current schema version (owner skill only)", parents=[common])
+    sub.add_parser("migrate", help="Bring every record up to the current schema version (owner skill only)", parents=[existing])
 
     # update — edit an existing record's fields, see cmd_update()
     upd = sub.add_parser("update", help="Edit fields on an existing credit (details that arrive later)", parents=[existing])
@@ -2344,7 +2349,7 @@ Examples:
     hist.add_argument("--brand", help="Filter by hotel/loyalty brand")
     hist.add_argument("--passenger", help="Filter by passenger name (substring)")
 
-    prior = sub.add_parser("prior-compensation", parents=[common],
+    prior = sub.add_parser("prior-compensation", parents=[existing],
                            help="Migrate and report scoped active credits and deposits")
     prior.add_argument("--passenger", required=True, help="Passenger name (substring)")
     prior.add_argument("--airline", required=True, help="Airline code")
@@ -2375,7 +2380,9 @@ Examples:
             parser.print_help()
             sys.exit(1)
 
-        if args.command not in {"status", "init", "link"} and getattr(args, "path", None) is not None:
+        # The scoped owner read selects after filter validation and keeps
+        # readiness errors private. Other store operations share this dispatch.
+        if args.command not in {"status", "init", "link", "prior-compensation"} and args.path is not None:
             status, code = select_existing_store(args.path)
             if code:
                 print(f"ERROR: {status['reason']}", file=sys.stderr)
