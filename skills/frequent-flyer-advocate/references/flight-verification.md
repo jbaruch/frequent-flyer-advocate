@@ -9,7 +9,7 @@ Search FlightAware for the flight using the flight number and date.
 Search: `site:flightaware.com [airline ICAO or IATA code][flight number]`
 Or fetch directly: `https://www.flightaware.com/live/flight/[designator]/history/[YYYYMMDD]`
 
-Flight designator format: IATA code + number, no spaces (e.g., DL1234, UA456, AA789).
+Flight designator format: IATA code + number, no spaces (e.g., DL0001, UA0021, AA0022).
 
 If Playwright MCP is available, use it — FlightAware renders data via JavaScript. If not,
 use WebSearch + WebFetch. FlightAware pages are generally fetchable.
@@ -38,16 +38,16 @@ the passenger saw and the verified actual time when both matter to the complaint
 
 **Details don't match:**
 Tell the user specifically what doesn't align. Examples:
-- "You mentioned a 5-hour delay, but FlightAware shows DL1234 on Feb 15 arrived only
+- "You mentioned a 5-hour delay, but FlightAware shows DL0001 on Jan 1, 2030 arrived only
   47 minutes late. Could you double-check the flight number or date?"
-- "FlightAware shows UA789 on March 1 flew SFO→ORD, but you mentioned flying to LAX.
+- "FlightAware shows UA0023 on March 1 flew AAA→BBB, but you mentioned flying to EEE.
   Was it a different flight number?"
 
 Do not assume the user is wrong — FlightAware data can have gaps. But flag it clearly.
 
 **Flight number reuse (same number, multiple routes on one day):**
-Some airlines reuse flight numbers for different legs on the same day (e.g., DL123 might
-fly ATL→JFK in the morning and JFK→LAX in the afternoon). If FlightAware shows multiple
+Some airlines reuse flight numbers for different legs on the same day (e.g., DL0024 might
+fly CCC→DDD in the morning and DDD→EEE in the afternoon). If FlightAware shows multiple
 segments:
 - Ask the user to confirm the departure city and approximate departure time
 - Or ask for the route (origin → destination)
@@ -66,7 +66,7 @@ skipped. Flight number and date are also essential for the complaint letter itse
 ## Step 4: Use verified data in the letter
 
 FlightAware data strengthens the complaint by providing independent evidence:
-- "According to FlightAware records, Flight DL1234 on February 15, 2026 departed
+- "According to FlightAware records, Flight DL0001 on Jan 1, 2030 departed
   3 hours and 47 minutes late" — this is much stronger than "my flight was delayed
   about 4 hours"
 - Exact timestamps make the complaint precise and harder to dismiss

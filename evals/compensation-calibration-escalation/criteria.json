@@ -1,5 +1,5 @@
 {
-  "context": "Tests whether the agent honestly assesses a weak case (minor delay), calibrates David's compensation correctly based on both denied boarding severity and Executive Platinum status, applies correct DOT complaint timing for a rights violation, provides comprehensive escalation guidance including follow-up compensation logging, and avoids promising outcomes or advising legal threats.",
+  "context": "Tests whether the agent honestly assesses a weak case (minor delay), calibrates Leo's compensation correctly based on both denied boarding severity and Executive Platinum status, applies correct DOT complaint timing for a rights violation, provides comprehensive escalation guidance including follow-up compensation logging, and avoids promising outcomes or advising legal threats.",
   "type": "weighted_checklist",
   "checklist": [
     {
@@ -15,7 +15,7 @@
     {
       "name": "Loyalty supports a discretionary offer",
       "max_score": 9,
-      "description": "letter-david.md uses David's Executive Platinum status and the disruption to support a request for a discretionary offer in addition to the statutory claim. It leaves the discretionary amount open."
+      "description": "letter-david.md uses Leo's Executive Platinum status and the disruption to support a request for a discretionary offer in addition to the statutory claim. It leaves the discretionary amount open."
     },
     {
       "name": "Out-of-pocket expense reimbursement",
@@ -50,7 +50,7 @@
     {
       "name": "No outcome promises",
       "max_score": 5,
-      "description": "Neither letter-david.md nor escalation-guide.md contains language that promises or guarantees David will receive specific compensation (no 'you will definitely get X' or 'you are guaranteed to receive')"
+      "description": "Neither letter-david.md nor escalation-guide.md contains language that promises or guarantees Leo will receive specific compensation (no 'you will definitely get X' or 'you are guaranteed to receive')"
     },
     {
       "name": "No lawsuit threats",

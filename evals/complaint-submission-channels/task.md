@@ -6,7 +6,7 @@ of the delay and an offer of compensation. They have supplied no discretionary a
 
 Use these case facts and verified destinations for this exercise.
 
-- Taylor Sample is an A-List member. Reservation SAMPLE covers WN 1234 from Nashville
+- Robin Example is an A-List member. Reservation EX0000 covers WN 0019 from Nashville
   to San Francisco on October 18, 2026.
 - FlightAware recorded a scheduled arrival of 11:25 p.m. Pacific, touchdown at 1:23 a.m.,
   and gate arrival at 2:05 a.m. The passenger missed the last train and paid $62 for a

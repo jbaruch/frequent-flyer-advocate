@@ -22,10 +22,10 @@ Usage:
   python3 complaints-bank.py [--store {airline,hotel}] list [filters]
 
 Examples:
-  python3 complaints-bank.py file --airline DL --flight DL1234 --flight-date 2026-01-15 --route BNA-JFK --passenger "Baruch Sadogursky" --category CANCELLATION --severity MAJOR --summary "Flight cancelled 2hrs before departure, no rebooking for 36hrs" --outcome "Full refund + 75K miles"
-  python3 complaints-bank.py --store hotel file --brand Hilton --property "Hilton London Angel Islington" --reservation 3434402137 --stay-dates 2026-05-05/2026-05-08 --loyalty-status "Hilton Honors Gold" --passenger "Baruch Sadogursky" --category HABITABILITY --severity MAJOR --summary "No hot water for 2 of 3 nights, maintenance never resolved it" --outcome "Full refund of the stay + points compensation"
-  python3 complaints-bank.py check --airline DL --passenger "Baruch Sadogursky"
-  python3 complaints-bank.py --store hotel check --brand Hilton --passenger "Baruch Sadogursky"
+  python3 complaints-bank.py file --airline DL --flight DL0001 --flight-date 2030-01-01 --route AAA-BBB --passenger "Alex Example" --category CANCELLATION --severity MAJOR --summary "Flight cancelled 2hrs before departure, no rebooking for 36hrs" --outcome "Full refund + 75K miles"
+  python3 complaints-bank.py --store hotel file --brand Hilton --property "Example Hotel Downtown" --reservation RES-000000 --stay-dates 2030-02-01/2030-02-04 --loyalty-status "Hilton Honors Gold" --passenger "Alex Example" --category HABITABILITY --severity MAJOR --summary "No hot water for 2 of 3 nights, maintenance never resolved it" --outcome "Full refund of the stay + points compensation"
+  python3 complaints-bank.py check --airline DL --passenger "Alex Example"
+  python3 complaints-bank.py --store hotel check --brand Hilton --passenger "Alex Example"
   python3 complaints-bank.py --store hotel resolve --id 1 --resolution RESOLVED --note "2-night refund + 30K Honors points"
 """
 
@@ -1178,11 +1178,11 @@ if __name__ == "__main__":
     # args stay argparse-required since both stores need them.
     fl = sub.add_parser("file", help="File a new complaint", parents=[common])
     fl.add_argument("--airline", help="[airline] Airline code (e.g. DL, AA, UA)")
-    fl.add_argument("--flight", help="[airline] Flight number (e.g. DL1234)")
+    fl.add_argument("--flight", help="[airline] Flight number (e.g. DL0001)")
     fl.add_argument("--flight-date", help="[airline] Date of flight (YYYY-MM-DD)")
-    fl.add_argument("--route", help="[airline] Route (e.g. BNA-JFK)")
+    fl.add_argument("--route", help="[airline] Route (e.g. AAA-BBB)")
     fl.add_argument("--brand", help="[hotel] Hotel brand (e.g. Hilton, Marriott)")
-    fl.add_argument("--property", help="[hotel] Property name (e.g. Hilton London Angel Islington)")
+    fl.add_argument("--property", help="[hotel] Property name (e.g. Example Hotel Downtown)")
     fl.add_argument("--reservation", help="[hotel] Reservation/confirmation number")
     fl.add_argument("--stay-dates", help="[hotel] Stay dates (YYYY-MM-DD/YYYY-MM-DD)")
     fl.add_argument("--loyalty-status", help="[hotel] Loyalty tier (e.g. Hilton Honors Gold)")

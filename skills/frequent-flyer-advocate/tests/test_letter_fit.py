@@ -45,7 +45,7 @@ FITS, OVERFLOW, ARG_ERROR = 0, 1, 2
 # A short, well-formed letter body used wherever the content itself is not under test.
 PLAIN_LETTER = (
     "As an AAdvantage Platinum member of twelve years and 1.2 million lifetime miles, "
-    "I am writing about Flight AA100 on 15 January 2026.\n\n"
+    "I am writing about Flight AA0020 on 15 January 2026.\n\n"
     "Per FlightAware records the aircraft departed at 19:42, three hours behind schedule.\n\n"
     "I request a response within 21 business days."
 )
@@ -114,7 +114,7 @@ def test_reported_southwest_draft_is_caught():
     # The 2026-06-13 case: a 2472-codepoint draft was declared under Southwest's 2500 limit
     # and the live form's counter came back 2798. With the recorded inflation for WN, the
     # script must refuse the draft rather than let it be presented.
-    text = "As an A-List Preferred member, I am writing about Flight WN1234.\n\n"
+    text = "As an A-List Preferred member, I am writing about Flight WN0021.\n\n"
     text += "x" * (2472 - len(text))
     letter = write_letter(text)
     assert len(text) == 2472

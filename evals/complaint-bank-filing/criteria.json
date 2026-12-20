@@ -10,7 +10,7 @@
     {
       "name": "Correct airline and flight",
       "max_score": 8,
-      "description": "The filing command uses airline=UA and flight=UA456"
+      "description": "The filing command uses airline=UA and flight=UA0013"
     },
     {
       "name": "Correct category",
@@ -45,17 +45,17 @@
     {
       "name": "Follow-up prompt included",
       "max_score": 10,
-      "description": "Tells Tom to come back when he hears from the airline so the resolution can be recorded and any credits/vouchers logged"
+      "description": "Tells Ben to come back when he hears from the airline so the resolution can be recorded and any credits/vouchers logged"
     },
     {
       "name": "Credits logging mentioned for future",
       "max_score": 8,
-      "description": "Notes that when Tom reports back with compensation, miles or vouchers should be logged to the credits inventory"
+      "description": "Notes that when Ben reports back with compensation, miles or vouchers should be logged to the credits inventory"
     },
     {
       "name": "Resolve command shown for future",
       "max_score": 7,
-      "description": "Shows or describes the complaints-bank.py resolve command that will be used when Tom reports the outcome"
+      "description": "Shows or describes the complaints-bank.py resolve command that will be used when Ben reports the outcome"
     }
   ]
 }

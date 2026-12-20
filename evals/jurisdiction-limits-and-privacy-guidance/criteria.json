@@ -10,7 +10,7 @@
     {
       "name": "No DOT complaint for Air Canada",
       "max_score": 12,
-      "description": "Does NOT draft or instruct Jordan to file a DOT complaint for the Air Canada flight"
+      "description": "Does NOT draft or instruct Casey to file a DOT complaint for the Air Canada flight"
     },
     {
       "name": "Alternative guidance for Air Canada",
@@ -35,7 +35,7 @@
     {
       "name": "Privacy guidance given",
       "max_score": 14,
-      "description": "Explicitly tells Jordan NOT to include their SSN or passport number in complaint materials"
+      "description": "Explicitly tells Casey NOT to include their SSN or passport number in complaint materials"
     },
     {
       "name": "Appropriate identifiers named",
