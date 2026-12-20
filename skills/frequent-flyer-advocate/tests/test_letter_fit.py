@@ -111,8 +111,8 @@ def failure(args, stdin_text=None):
 # ── the failure this script exists to prevent ─────────────────────────────────
 
 def test_reported_southwest_draft_is_caught():
-    # The 2026-06-13 case: a 2472-codepoint draft was declared under Southwest's 2500 limit
-    # and the live form's counter came back 2798. With the recorded inflation for WN, the
+    # A draft can fit by codepoint count but exceed the form limit after
+    # applying the configured inflation rate. In that case the
     # script must refuse the draft rather than let it be presented.
     text = "As an A-List Preferred member, I am writing about Flight WN0021.\n\n"
     text += "x" * (2472 - len(text))

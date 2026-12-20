@@ -1662,8 +1662,8 @@ def test_update_reaches_a_deposit_but_still_refuses_an_expiry():
     """Deposits are current records too — a case number can arrive late for them as well."""
     home = _mktemp("update-deposit-")
     run(CREDITS, ["init", "--default"], home)
-    run(CREDITS, ["add", "--json", "--type", "MILES", "--desc", "8,000 SkyMiles",
-                  "--value", "8000 miles", "--airline", "DL"], home)
+    run(CREDITS, ["add", "--json", "--type", "MILES", "--desc", "6,000 SkyMiles",
+                  "--value", "6000 miles", "--airline", "DL"], home)
 
     payload = _json_out(run(CREDITS, ["update", "--json", "--id", "1",
                                       "--confirmation", "CASE-0001"], home))
@@ -1888,7 +1888,7 @@ def test_migration_moves_miles_and_points_grants_out_of_inventory():
 
 
 def test_deposit_classification_covers_the_value_shapes_the_store_uses():
-    """Every unit shape seen in the live store, and the non-deposits it must not touch.
+    """Cover supported deposit formats and credits that must remain active.
 
     An earlier pattern allowed at most one word between the amount and the unit, so
     "24,000 Hilton Honors points" stayed in Active.
@@ -1900,7 +1900,7 @@ def test_deposit_classification_covers_the_value_shapes_the_store_uses():
         "12000 miles": "MILES",
         "24,000 Honors points": "POINTS",
         "24,000 Hilton Honors points": "POINTS",
-        "8,000 SkyMiles": "MILES",
+        "6,000 SkyMiles": "MILES",
         "12,000 American AAdvantage miles": "MILES",
         "5,000 AAdvantage miles": "MILES",
     }
@@ -1973,8 +1973,8 @@ def test_migration_leaves_a_newer_miles_record_where_it_is():
 def test_migration_renames_comp_to_companion():
     """`COMP` reads as "compensation" and means Companion Certificate.
 
-    Nothing rejected the misreading, and every COMP row in the live store turned out to
-    be a mistyped miles or points grant. Those move out on their Value; what remains is
+    The old label allowed miles and points grants to be filed as certificates.
+    Migration moves deposits out based on their Value. The remaining type is
     renamed so the next reader cannot make the same mistake.
     """
     home = _v1_store_home("rename-comp-")
@@ -2079,8 +2079,8 @@ def test_a_deposit_has_no_use_transition():
 def test_adding_a_deposit_writes_to_history_not_inventory():
     home = _mktemp("deposits-add-")
     run(CREDITS, ["init", "--default"], home)
-    assert run(CREDITS, ["add", "--json", "--type", "MILES", "--desc", "8,000 SkyMiles goodwill",
-                         "--value", "8000 miles", "--airline", "DL"], home).returncode == 0
+    assert run(CREDITS, ["add", "--json", "--type", "MILES", "--desc", "6,000 SkyMiles goodwill",
+                         "--value", "6000 miles", "--airline", "DL"], home).returncode == 0
 
     assert _json_out(run(CREDITS, ["list", "--json"], home))["count"] == 0
     assert _json_out(run(CREDITS, ["history", "--json"], home))["count"] == 1

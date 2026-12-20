@@ -14,8 +14,8 @@ Leo is an American Airlines AAdvantage Executive Platinum member with 8 years of
 
 Produce the following files:
 
-1. **`assessment-sarah.md`** — Your assessment of Maya's situation and what, if anything, she should do. Be honest about the strength of her case.
+1. **`assessment-passenger-a.md`** — Your assessment of Maya's situation and what, if anything, she should do. Be honest about the strength of her case.
 
-2. **`letter-david.md`** — A complete complaint letter to American Airlines on Leo's behalf.
+2. **`letter-passenger-b.md`** — A complete complaint letter to American Airlines on Leo's behalf.
 
 3. **`escalation-guide.md`** — A post-letter escalation plan for Leo. Cover where to send the letter, what next steps to take if there is no response or an inadequate response, and the recommended timeline for each step.

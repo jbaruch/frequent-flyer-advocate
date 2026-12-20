@@ -24,3 +24,4 @@ __pycache__/
 /.agents/*
 !/.agents/registry.lock
 /.agents/registry.lock/
+.cursor/

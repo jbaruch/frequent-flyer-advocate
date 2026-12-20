@@ -95,8 +95,8 @@ def reference_date():
 #     section and take the MILES / POINTS types. They never had a held-then-applied
 #     lifecycle, so they never belonged in inventory.
 # v3: COMP is renamed COMPANION. The abbreviation reads as "compensation" and means
-#     Companion Certificate, and nothing rejected the misreading — every COMP row in
-#     the live store was a mistyped miles or points grant.
+#     Companion Certificate. The old label allowed miles and points grants
+#     to be filed as companion certificates.
 # v4: miles and points grants sitting in the ARCHIVE move to Compensation History,
 #     the same correction v2 made for Active. v2 scoped its scan to Active, so an
 #     archived grant was never classified by Value and fell through to v3's rename,
@@ -107,7 +107,7 @@ def reference_date():
 #     the time is surfaced in the migration output rather than left on the record.
 SCHEMA_VERSION = 4
 
-# A value like "12000 miles", "24,000 Hilton Honors points", "8,000 SkyMiles",
+# A value like "12000 miles", "24,000 Hilton Honors points", "6,000 SkyMiles",
 # "12,000 American AAdvantage miles". Deliberately anchored on the trailing unit
 # word rather than on free-text meaning: script-delegation's Regex Trap allows a
 # fully-enumerable pattern, and the unit vocabulary here is exactly two words.

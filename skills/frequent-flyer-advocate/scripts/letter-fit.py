@@ -56,9 +56,9 @@ DEFAULT_METADATA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                      "airline-form-metadata.json")
 
 # Applied when a channel's counting_method is "unknown" and it carries no observed_inflation
-# of its own. The only form ever measured (Southwest, 2026-06-13) counted 13.2% above the
-# text's codepoints; 1.15 rounds that up and stands as the floor assumption for any form
-# whose method nobody has established. Lower it only against a measurement.
+# of its own. Allow for counters that exceed the Unicode codepoint count.
+# Use the fallback as a floor until the channel has a measured rate
+# or its counting method is known.
 UNKNOWN_INFLATION_DEFAULT = 1.15
 
 # Headroom below which a letter is reported TIGHT — it fits, with no room to absorb a
