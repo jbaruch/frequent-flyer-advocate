@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.9.45 — 2026-12-20
+
 ### Fixed
 
 - Replaced personal names, booking and case identifiers, travel histories, and compensation records with fictional examples.
