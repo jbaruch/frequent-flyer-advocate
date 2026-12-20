@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import date, timedelta
 from pathlib import Path
 
 # Track every temp dir we create and remove them on exit, so repeated local/CI runs
@@ -77,6 +78,14 @@ STORES = [
 # credits-tracker.py reads TODAY_ENV instead of the wall clock, so the fixtures below
 # can use fixed PAST dates and still exercise "expires soon".
 FROZEN_TODAY = "2026-03-01"
+
+
+def _offset_date(days: int) -> str:
+    return (date.fromisoformat(FROZEN_TODAY) + timedelta(days=days)).isoformat()
+
+
+_FLIGHT_DATE = _offset_date(-59)
+_STAY_DATES = f"{_offset_date(-28)}/{_offset_date(-25)}"
 
 
 def run(script, args, home, cwd=None, stdin_text=None,
@@ -451,10 +460,10 @@ def _seeded_home_with_hotel_and_airline_credits():
     home = fresh_home()
     assert run(CREDITS, ["init", "--default"], home).returncode == 0
     assert run(CREDITS, ["add", "--type", "VOUCHER", "--desc", "Comp 2-night stay",
-                         "--value", "2 nights", "--expiry", "2026-03-31",
+                         "--value", "2 nights", "--expiry", _offset_date(30),
                          "--passenger", "Alex", "--brand", "Hilton"], home).returncode == 0
     assert run(CREDITS, ["add", "--type", "ECREDIT", "--desc", "Canceled AAA-BBB",
-                         "--value", "123.45", "--expiry", "2026-06-15",
+                         "--value", "123.45", "--expiry", _offset_date(106),
                          "--passenger", "Alex", "--airline", "DL"], home).returncode == 0
     return home
 
@@ -599,14 +608,14 @@ def test_airline_only_check_unchanged_back_compat():
 _HOTEL_FILE_ARGS = [
     "--store", "hotel", "file",
     "--brand", "Hilton", "--property", "Example Hotel Downtown",
-    "--reservation", "RES-000000", "--stay-dates", "2030-02-01/2030-02-04",
+    "--reservation", "RES-000000", "--stay-dates", _STAY_DATES,
     "--loyalty-status", "Hilton Honors Gold", "--passenger", "Alex Example",
     "--category", "HABITABILITY", "--severity", "MAJOR",
     "--summary", "No hot water for 2 of 3 nights", "--outcome", "Full stay refund + points",
 ]
 
 _AIRLINE_FILE_ARGS = [
-    "file", "--airline", "DL", "--flight", "DL0001", "--flight-date", "2030-01-01",
+    "file", "--airline", "DL", "--flight", "DL0001", "--flight-date", _FLIGHT_DATE,
     "--route", "AAA-BBB", "--passenger", "Alex Example", "--category", "CANCELLATION",
     "--severity", "MAJOR", "--summary", "Cancelled 2hrs before", "--outcome", "Full refund",
 ]
@@ -656,14 +665,14 @@ def test_category_vocab_is_store_specific():
     assert run(BANK, ["init", "--default"], home).returncode == 0
     # airline category in the hotel store → rejected
     bad_hotel = ["--store", "hotel", "file", "--brand", "Hilton", "--property", "P",
-                 "--reservation", "1", "--stay-dates", "2030-02-01/2030-02-04",
+                 "--reservation", "1", "--stay-dates", _STAY_DATES,
                  "--loyalty-status", "Gold", "--passenger", "B", "--category", "CANCELLATION",
                  "--severity", "MINOR", "--summary", "s", "--outcome", "o"]
     r1 = run(BANK, bad_hotel, home)
     assert r1.returncode == 1 and "invalid category" in r1.stderr.lower(), \
         f"airline category must be rejected in the hotel store:\n{r1.stderr}"
     # hotel category in the airline store → rejected
-    bad_airline = ["file", "--airline", "DL", "--flight", "DL1", "--flight-date", "2030-01-01",
+    bad_airline = ["file", "--airline", "DL", "--flight", "DL1", "--flight-date", _FLIGHT_DATE,
                    "--route", "AAA-BBB", "--passenger", "B", "--category", "HABITABILITY",
                    "--severity", "MINOR", "--summary", "s", "--outcome", "o"]
     r2 = run(BANK, bad_airline, home)
@@ -917,14 +926,14 @@ def _bank_json(args, home, stdin_text=None):
 
 
 _AIRLINE_FILE = ["file", "--airline", "DL", "--flight", "DL0001",
-                 "--flight-date", "2030-01-01", "--route", "EEE-FFF",
+                 "--flight-date", _FLIGHT_DATE, "--route", "EEE-FFF",
                  "--passenger", "A Example", "--category", "DELAY",
                  "--severity", "MAJOR", "--summary", "6h delay", "--outcome", "refund"]
 
 
 _HOTEL_FILE = ["--store", "hotel", "file", "--brand", "Hilton",
                "--property", "Example Hotel", "--reservation", "RES-000001",
-               "--stay-dates", "2030-02-01/2030-02-04", "--loyalty-status", "Gold",
+               "--stay-dates", _STAY_DATES, "--loyalty-status", "Gold",
                "--passenger", "A Example", "--category", "HABITABILITY",
                "--severity", "MAJOR", "--summary", "No hot water", "--outcome", "refund"]
 
@@ -967,7 +976,7 @@ def test_bank_update_rebuilds_the_heading_when_the_incident_changes():
     bank = os.path.join(home, ".claude", "complaint-bank", "complaints.md")
     with open(bank) as fh:
         text = fh.read()
-    assert "### #1 — [CANCELLATION] DL0001 EEE-GGG 2030-01-01" in text, text
+    assert f"### #1 — [CANCELLATION] DL0001 EEE-GGG {_FLIGHT_DATE}" in text, text
 
 
 def test_bank_update_validates_the_vocabulary_per_store():
@@ -1686,28 +1695,29 @@ def test_expiry_decisions_read_the_injected_reference_not_the_wall_clock():
     """
     home = _mktemp("clock-seam-")
     run(CREDITS, ["init", "--default"], home)
-    run(CREDITS, ["add", "--json", "--type", "ECREDIT", "--desc", "Expires mid-2026",
-                  "--value", "100.00", "--expiry", "2026-06-15"], home)
+    run(CREDITS, ["add", "--json", "--type", "ECREDIT", "--desc", "Expires within 120 days",
+                  "--value", "100.00", "--expiry", _offset_date(106)], home)
 
     # Frozen before the expiry: live, and inside a 120-day window.
     early = _json_out(run(CREDITS, ["expiring", "--json", "--days", "120"], home,
-                          today="2026-03-01"))
+                          today=FROZEN_TODAY))
     assert [e["id"] for e in early["expiring"]] == [1], early
-    assert early["as_of"] == "2026-03-01", "the payload must report the injected date"
+    assert early["as_of"] == FROZEN_TODAY, "the payload must report the injected date"
     assert early["expiring"][0]["expired"] is False, early
     assert early["expiring"][0]["days_left"] > 0, early
 
     # Frozen after it: the same record now reads as expired against the same window.
+    after_expiry = _offset_date(122)
     late = _json_out(run(CREDITS, ["expiring", "--json", "--days", "120"], home,
-                         today="2026-07-01"))
-    assert late["as_of"] == "2026-07-01", late
+                         today=after_expiry))
+    assert late["as_of"] == after_expiry, late
     assert late["expiring"][0]["expired"] is True, late
     assert late["expiring"][0]["days_left"] < 0, late
 
-    listed = _json_out(run(CREDITS, ["list", "--json"], home, today="2026-07-01"))
+    listed = _json_out(run(CREDITS, ["list", "--json"], home, today=after_expiry))
     assert listed["credits"][0]["expired"] is True, listed
     assert _json_out(run(CREDITS, ["list", "--json"], home,
-                         today="2026-03-01"))["credits"][0]["expired"] is False
+                         today=FROZEN_TODAY))["credits"][0]["expired"] is False
 
 
 def test_a_malformed_reference_date_is_fatal_not_ignored():
@@ -1813,7 +1823,7 @@ def test_a_carriage_return_is_rejected_too():
 
 # ── compensation deposits: history, not inventory ─────────────────────────────
 
-_V1_STORE_WITH_DEPOSITS = """# Flight Credits, Vouchers & Upgrade Certificates Inventory
+_V1_STORE_WITH_DEPOSITS = f"""# Flight Credits, Vouchers & Upgrade Certificates Inventory
 
 ## Active Credits
 
@@ -1838,7 +1848,7 @@ _V1_STORE_WITH_DEPOSITS = """# Flight Credits, Vouchers & Upgrade Certificates I
 - **Schema version**: 1
 - **Value**: 24,000 Hilton Honors points
 - **Brand**: HILTON
-- **Added**: 2026-05-02
+- **Added**: {_offset_date(62)}
 
 ### #4 — [ECREDIT] Canceled AAA-BBB
 - **Schema version**: 1
@@ -2256,7 +2266,7 @@ def test_prior_compensation_migrates_once_and_matches_standalone_views():
     home, explicit_home = fresh_home(), fresh_home()
     sections = dict(
         active=[
-            _prior_row(1, version=1, extra="- **Expiry**: 2026-03-10\n"),
+            _prior_row(1, version=1, extra=f"- **Expiry**: {_offset_date(9)}\n"),
             _prior_row(2, kind="GIFT", passenger=""),
             _prior_row(3, kind="COMP", value="500 miles", version=1,
                        extra="- **Unknown field**: keep this\n"),
