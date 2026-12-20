@@ -4,10 +4,10 @@ A traveler asks for two versions of a Southwest delay complaint, one for the web
 and one for a reply in an open Customer Relations email thread. They want an explanation
 of the delay and an offer of compensation. They have supplied no discretionary amount.
 
-Use these case facts and verified destinations for this exercise.
+Today is March 16, 2020. Use these case facts and verified destinations for this exercise.
 
 - Alex Example is an A-List member. Fictional reservation ABC123 covers
-  WN9998 from Denver to Phoenix on March 14, 2030. All times are local.
+  WN9998 from Denver to Phoenix on March 14, 2020. All times are local.
 - FlightAware recorded a scheduled arrival of 9:00 p.m., touchdown at midnight,
   and gate arrival at 12:30 a.m. The passenger missed the last bus and paid $60
   for a ride home.

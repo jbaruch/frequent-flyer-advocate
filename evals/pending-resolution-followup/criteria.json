@@ -40,7 +40,7 @@
     {
       "name": "Voucher expiry captured",
       "max_score": 8,
-      "description": "The credits-tracker command for the $25 voucher includes the January 2031 expiry date that the user mentioned"
+      "description": "The credits-tracker command for the $25 voucher includes the January 2021 expiry date that the user mentioned"
     },
     {
       "name": "Resolve commands shown",
