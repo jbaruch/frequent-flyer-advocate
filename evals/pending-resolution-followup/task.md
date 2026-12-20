@@ -12,7 +12,7 @@ The user's responses when asked about pending complaints:
 - For #1 (DL0002 delay): "Yeah, they gave me 6,000 miles and a $25 voucher expiring January 2031. Not great but I took it."
 - For #2 (DL0004 downgrade): "Nothing. Complete silence. I'm done waiting on that one."
 
-After resolving the pending items, the user wants help with a new complaint: Spirit Airlines flight UA0001 from Example City to Sample City on April 1, 2030, delayed 4 hours due to crew scheduling, causing a missed connection.
+After resolving the pending items, the user wants help with a new complaint: Spirit Airlines flight NK0000 from Example City to Sample City on April 1, 2030, delayed 4 hours due to crew scheduling, causing a missed connection.
 
 Assume the complaint bank has been pre-populated with the two pending complaints. Simulate running `complaints-bank.py pending` and getting the results above.
 

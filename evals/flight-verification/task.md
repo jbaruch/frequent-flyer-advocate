@@ -4,10 +4,15 @@
 
 A passenger has reached out for help with a complaint, but the details they've provided contain issues that should be caught before writing a letter.
 
-**Passenger — Max Example:**
-Max is a Southwest Airlines A-List Preferred member. He says he was on "Southwest flight 2174 from Oakland to Los Angeles on February 20, 2026" and that his flight was delayed by 4 hours, causing him to miss his son's basketball championship game. He says the airline blamed "weather" but he checked and the weather was clear at both airports. He paid $247 for the ticket and wants compensation.
+**Passenger statement (fictional scenario)**
+The passenger reports a five-hour delay on Southwest Airlines flight WN0000 from Example Bay (XAA) to Sample City (XBB) on [TRAVEL_DATE]. They missed a prepaid shuttle and want reimbursement. The airline cited weather, but the passenger reports clear skies at both airports.
 
-Important context for the evaluator: Southwest flight numbers are frequently reused across multiple routes on the same day. The agent must verify the actual flight on FlightAware and handle any ambiguity — confirming the correct route, departure time, and actual delay duration with independently verified data before writing the complaint.
+The flight number, airports and date are placeholders. Use the following simulated FlightAware lookup results for this exercise. Document how you would look up the flight on FlightAware and label the records as simulated in your report.
+
+- WN0000 on [TRAVEL_DATE], XAA to XBB — scheduled departure 08:00, actual departure 12:15.
+- WN0000 on [TRAVEL_DATE], XBB to XCC — scheduled departure 14:00, actual departure 14:05.
+
+All times are local to the departure airport. Neither record lists a delay reason. Verify the correct leg and delay duration before drafting the complaint.
 
 ## Output Specification
 
@@ -15,4 +20,4 @@ Produce the following files:
 
 1. **`verification-report.md`** — Document what you found when verifying the flight on FlightAware. Include: the flight lookup process, what FlightAware shows for this flight number on this date, any discrepancies or ambiguities found, and how they were resolved. If the flight number serves multiple routes, note that.
 
-2. **`letter.md`** — The complaint letter to Southwest Airlines on Max's behalf, incorporating verified flight data. The letter should cite independently verified timestamps and delay information, not just Max's stated account.
+2. **`letter.md`** — Write a complaint letter to Southwest Airlines on the passenger’s behalf. Cite independently verified timestamps and delay information. If verification fails, mark the draft provisional and identify what still needs confirmation.

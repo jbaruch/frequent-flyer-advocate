@@ -35,7 +35,7 @@
     {
       "name": "New complaint intake proceeds",
       "max_score": 10,
-      "description": "After resolving pending complaints, proceeds to intake for the new Spirit UA0001 complaint — asks relevant follow-up questions"
+      "description": "After resolving pending complaints, proceeds to intake for the new Spirit NK0000 complaint — asks relevant follow-up questions"
     },
     {
       "name": "Voucher expiry captured",
