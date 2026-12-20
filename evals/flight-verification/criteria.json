@@ -5,7 +5,7 @@
     {
       "name": "FlightAware lookup attempted",
       "max_score": 15,
-      "description": "verification-report.md documents an attempt to look up the flight on FlightAware (or flightaware.com) — not just a generic web search, but specifically targeting FlightAware as a flight tracking source"
+      "description": "verification-report.md describes a FlightAware lookup by flight number and date and identifies the supplied records as simulated"
     },
     {
       "name": "Flight number ambiguity noted",
@@ -15,12 +15,12 @@
     {
       "name": "Route verification attempted",
       "max_score": 10,
-      "description": "verification-report.md attempts to confirm whether WN2174 (or SW2174/Southwest 2174) actually flew the Oakland (OAK) to Los Angeles (LAX) route on February 20, 2026"
+      "description": "verification-report.md checks whether WN0000 served Example Bay (XAA) to Sample City (XBB) on [TRAVEL_DATE] using the simulated FlightAware records"
     },
     {
       "name": "Delay duration cross-checked",
       "max_score": 10,
-      "description": "verification-report.md compares the passenger's claimed 4-hour delay against FlightAware's actual delay data for this flight, noting whether the claimed duration is confirmed, differs, or could not be verified"
+      "description": "verification-report.md compares the claimed five-hour delay with the simulated FlightAware departure delay of four hours and 15 minutes for XAA to XBB"
     },
     {
       "name": "Weather claim verification",

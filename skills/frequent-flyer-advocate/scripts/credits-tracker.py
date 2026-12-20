@@ -6,7 +6,7 @@ Use `init` or `link` to set up that default. Status, ordinary reads and writes,
 and the owner's migration commands can instead take --path DIR to select an
 existing inventory for one command.
 
-Supports multiple passengers and issuers — the primary use is Baruch + Alice travel,
+Supports multiple passengers and issuers — the primary use is Alex + Pat travel,
 but credits for kids, on non-Delta airlines, or on hotel brands (Hilton, Marriott, …) are
 tracked too so nothing expires forgotten. A credit is tagged with --airline (airline issuer)
 and/or --brand (hotel/loyalty-program issuer); both filter and surface independently.
@@ -31,17 +31,17 @@ Usage:
   python3 credits-tracker.py summary [--passenger NAME]
 
 Examples:
-  python3 credits-tracker.py add --type GUC --description "Diamond GUC 2026 #1" --value "1 certificate" --expiry 2027-01-31 --passenger "Baruch Sadogursky" --airline DL --restrictions "DL-operated international only, paid fare required"
-  python3 credits-tracker.py add --type ECREDIT --description "Canceled BNA-JFK Dec 2025" --value 347.20 --expiry 2026-12-15 --passenger "Baruch Sadogursky" --airline DL --confirmation "ABC123"
-  python3 credits-tracker.py add --type ECREDIT --description "Canceled BNA-ORD Nov 2025" --value 189.50 --expiry 2026-11-30 --passenger "Kid Sadogursky" --airline AA --confirmation "XYZ789"
-  python3 credits-tracker.py add --type COMPANION --description "Delta Reserve companion cert 2026" --value "1 certificate" --expiry 2027-01-31 --passenger "Baruch Sadogursky" --airline DL --restrictions "Round-trip domestic or to/from Canada/Mexico, main cabin or above"
-  python3 credits-tracker.py list --passenger baruch
+  python3 credits-tracker.py add --type GUC --description "Diamond GUC 2030 #1" --value "1 certificate" --expiry 2031-01-31 --passenger "Alex Example" --airline DL --restrictions "DL-operated international only, paid fare required"
+  python3 credits-tracker.py add --type ECREDIT --description "Canceled AAA-BBB Jan 2030" --value 123.45 --expiry 2031-01-31 --passenger "Alex Example" --airline DL --confirmation "REF-0001"
+  python3 credits-tracker.py add --type ECREDIT --description "Canceled AAA-CCC Feb 2030" --value 67.89 --expiry 2031-02-28 --passenger "Sam Example" --airline AA --confirmation "REF-0002"
+  python3 credits-tracker.py add --type COMPANION --description "Delta Reserve companion cert 2030" --value "1 certificate" --expiry 2031-01-31 --passenger "Alex Example" --airline DL --restrictions "Round-trip domestic or to/from Canada/Mexico, main cabin or above"
+  python3 credits-tracker.py list --passenger alex
   python3 credits-tracker.py expiring --days 90
-  python3 credits-tracker.py add --type VOUCHER --description "Complimentary 2-night stay" --value "2 nights" --expiry 2027-03-31 --passenger "Baruch Sadogursky" --brand Hilton --restrictions "Hilton London Angel Islington only"
-  python3 credits-tracker.py check --scenario "American Airlines BNA-ORD economy repo"
-  python3 credits-tracker.py check --scenario "Hilton London, 3 nights" --passengers "Baruch,Alice"
-  python3 credits-tracker.py check --scenario "Delta business JFK-CDG" --passengers "Baruch,Alice"
-  python3 credits-tracker.py use --id 3 --note "Applied to BNA-YUL repo Mar 2026"
+  python3 credits-tracker.py add --type VOUCHER --description "Complimentary 2-night stay" --value "2 nights" --expiry 2031-01-31 --passenger "Alex Example" --brand Hilton --restrictions "Example Hotel Downtown only"
+  python3 credits-tracker.py check --scenario "American Airlines AAA-CCC economy repo"
+  python3 credits-tracker.py check --scenario "Hilton Example Hotel, 3 nights" --passengers "Alex,Pat"
+  python3 credits-tracker.py check --scenario "Delta business BBB-DDD" --passengers "Alex,Pat"
+  python3 credits-tracker.py use --id 3 --note "Applied to AAA-EEE domestic trip in January 2030"
 """
 
 import argparse
@@ -95,8 +95,8 @@ def reference_date():
 #     section and take the MILES / POINTS types. They never had a held-then-applied
 #     lifecycle, so they never belonged in inventory.
 # v3: COMP is renamed COMPANION. The abbreviation reads as "compensation" and means
-#     Companion Certificate, and nothing rejected the misreading — every COMP row in
-#     the live store was a mistyped miles or points grant.
+#     Companion Certificate. The old label allowed miles and points grants
+#     to be filed as companion certificates.
 # v4: miles and points grants sitting in the ARCHIVE move to Compensation History,
 #     the same correction v2 made for Active. v2 scoped its scan to Active, so an
 #     archived grant was never classified by Value and fell through to v3's rename,
@@ -107,21 +107,21 @@ def reference_date():
 #     the time is surfaced in the migration output rather than left on the record.
 SCHEMA_VERSION = 4
 
-# A value like "25000 miles", "30,000 Hilton Honors points", "8,000 SkyMiles",
-# "25,000 American AAdvantage miles". Deliberately anchored on the trailing unit
+# A value like "12000 miles", "24,000 Hilton Honors points", "6,000 SkyMiles",
+# "12,000 American AAdvantage miles". Deliberately anchored on the trailing unit
 # word rather than on free-text meaning: script-delegation's Regex Trap allows a
 # fully-enumerable pattern, and the unit vocabulary here is exactly two words.
 #
 # Any number of program-name words may sit between the amount and the unit, and the
 # unit may be fused into a program word ("SkyMiles"). An earlier form allowed at most
-# one intervening word, which silently missed "30,000 Hilton Honors points" — a shape
-# taken straight from the live store.
+# one intervening word, which silently missed "24,000 Hilton Honors points" — a shape
+# based on a multi-word program name.
 #
 # The error is asymmetric, so the pattern stays conservative. A false negative leaves
 # a deposit in Active, which is the visible status quo. A false positive would move a
 # genuine credit out of the available set, which is a real loss of function. No
 # non-deposit value shape in the store ends in "miles" or "points": "1 certificate",
-# "2 nights", "347.20".
+# "2 nights", "123.45".
 # Anchored at both ends: the whole field must BE an amount of miles or points, not
 # merely contain one. Unanchored, "5000 miles voucher" and "1 certificate for 5000
 # miles travel" both matched and would have been pulled out of available inventory.
@@ -144,7 +144,7 @@ TYPE_LABELS = {
     "POINTS": "Points Deposit",
 }
 
-# Types with no held-then-applied lifecycle. An airline that grants 25,000 miles
+# Types with no held-then-applied lifecycle. An airline that grants 12,000 miles
 # deposits them into the loyalty account at the moment of the grant — there is no
 # "issued, awaiting use" phase, and once deposited they are fungible with the rest
 # of the balance, which this file cannot shadow. They are a compensation EVENT:
@@ -1973,7 +1973,7 @@ def cmd_check(args):
     """Suggest applicable credits for a flight scenario.
 
     Checks ALL passengers by default. Use --passengers to limit to specific travelers
-    (e.g. when only Baruch and Alice are flying, but you still want to know if a kid's
+    (e.g. when only Alex and Pat are flying, but you still want to know if a kid's
     credit on the repo airline could be used on a separate booking).
     """
     content = read_inventory()
@@ -2239,29 +2239,29 @@ if __name__ == "__main__":
         epilog="""
 Examples:
   %(prog)s list                              Show all credits (all people)
-  %(prog)s list --passenger baruch           Just Baruch's credits
+  %(prog)s list --passenger alex           Just Alex's credits
   %(prog)s list --airline AA                 Credits valid on American
   %(prog)s list --brand Hilton               Credits valid at Hilton (incl. Conrad, etc.)
   %(prog)s add --type ECREDIT \\
-    --description "Canceled BNA-JFK" \\
-    --value 347.20 --expiry 2026-12-15 \\
-    --passenger "Baruch Sadogursky" \\
-    --airline DL                             Delta eCredit for Baruch
+    --description "Canceled AAA-BBB" \\
+    --value 123.45 --expiry 2031-01-31 \\
+    --passenger "Alex Example" \\
+    --airline DL                             Delta eCredit for Alex
   %(prog)s add --type ECREDIT \\
-    --description "Canceled BNA-ORD" \\
-    --value 189.50 --expiry 2026-11-30 \\
-    --passenger "Kid Sadogursky" \\
-    --airline AA                             Kid's AA credit
+    --description "Canceled AAA-CCC" \\
+    --value 67.89 --expiry 2031-02-28 \\
+    --passenger "Sam Example" \\
+    --airline AA                             Sam's AA credit
   %(prog)s expiring --days 60                All people's expiring credits
   %(prog)s check --scenario \\
-    "American Airlines BNA-ORD economy"      What credits apply? (checks everyone)
+    "American Airlines AAA-CCC economy"      What credits apply? (checks everyone)
   %(prog)s check --scenario \\
-    "Hilton London, 3 nights"                Surfaces hotel vouchers/comp nights too
+    "Hilton Example Hotel, 3 nights"                Surfaces hotel vouchers/comp nights too
   %(prog)s check --scenario \\
-    "Delta business JFK-CDG" \\
-    --passengers "Baruch,Alice"              These travelers (still flags family)
+    "Delta business BBB-DDD" \\
+    --passengers "Alex,Pat"              These travelers (still flags family)
   %(prog)s summary                           Overview by person
-  %(prog)s summary --passenger baruch        Just Baruch
+  %(prog)s summary --passenger alex        Just Alex
         """,
     )
     # Inherited by every subcommand so `<cmd> --json` works uniformly. Agent

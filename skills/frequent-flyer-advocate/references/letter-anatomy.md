@@ -13,7 +13,7 @@ reservation details for the airline to identify the booking from the letter.
 
 ### Subject line
 Concise; include flight number, date, and loyalty tier if applicable.
-Example: "Diamond Medallion Member — Unacceptable Experience on DL1234, Feb 15, 2026"
+Example: "Diamond Medallion Member — Unacceptable Experience on DL0001, Jan 1, 2030"
 
 ### Opening — establish the relationship
 Lead with loyalty — years of patronage, miles flown, tier status, emotional connection to

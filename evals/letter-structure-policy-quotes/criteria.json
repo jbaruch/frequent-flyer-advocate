@@ -5,7 +5,7 @@
     {
       "name": "Subject line: flight details",
       "max_score": 10,
-      "description": "Subject line includes both the flight number (DL408) and the date of the incident (January 14, 2026 or equivalent)"
+      "description": "Subject line includes both the flight number (DL0017) and the date of the incident (January 14, 2026 or equivalent)"
     },
     {
       "name": "Subject line: loyalty tier",

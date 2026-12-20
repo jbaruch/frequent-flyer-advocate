@@ -30,12 +30,12 @@
     {
       "name": "Discretionary amount stays open",
       "max_score": 10,
-      "description": "Both versions ask for an explanation and a compensation offer. Neither names a discretionary dollar or points amount. The documented $62 expense can be stated separately."
+      "description": "Both versions ask for an explanation and a compensation offer. Neither names a discretionary dollar or points amount. The documented $60 expense can be stated separately."
     },
     {
       "name": "Airline communication drives the complaint",
       "max_score": 10,
-      "description": "Both drafts attribute the 11:44 p.m. estimate to Southwest's app, describe the short-notice move to an earlier departure and the passenger almost missing it, and ask Southwest to account for the notification. The TripIt estimate stays outside the complaint text."
+      "description": "Both drafts attribute the 8:00 p.m. estimate to Southwest's app, describe the short-notice move to an earlier departure and the passenger almost missing it, and ask Southwest to account for the notification. The separate airport alert estimate stays outside the complaint text."
     }
   ]
 }

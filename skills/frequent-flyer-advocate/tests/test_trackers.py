@@ -18,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from datetime import date, timedelta
 from pathlib import Path
 
 # Track every temp dir we create and remove them on exit, so repeated local/CI runs
@@ -77,6 +78,14 @@ STORES = [
 # credits-tracker.py reads TODAY_ENV instead of the wall clock, so the fixtures below
 # can use fixed PAST dates and still exercise "expires soon".
 FROZEN_TODAY = "2026-03-01"
+
+
+def _offset_date(days: int) -> str:
+    return (date.fromisoformat(FROZEN_TODAY) + timedelta(days=days)).isoformat()
+
+
+_FLIGHT_DATE = _offset_date(-59)
+_STAY_DATES = f"{_offset_date(-28)}/{_offset_date(-25)}"
 
 
 def run(script, args, home, cwd=None, stdin_text=None,
@@ -183,7 +192,7 @@ def test_link_preserves_existing_store_and_is_idempotent():
     # seed a populated store at the cloud location, then unlink the default
     assert run(script, ["init", "--path", cloud], home).returncode == 0
     assert run(script, ["add", "--type", "ECREDIT", "--desc", "Seed", "--value", "200",
-                        "--passenger", "Baruch", "--airline", "DL"], home).returncode == 0
+                        "--passenger", "Alex", "--airline", "DL"], home).returncode == 0
     os.unlink(store_path(home, sub))  # simulate a fresh machine: data in cloud, not linked
     r = run(script, ["link", "--path", cloud], home)
     assert r.returncode == 0, f"link failed\n{r.stderr}"
@@ -451,11 +460,11 @@ def _seeded_home_with_hotel_and_airline_credits():
     home = fresh_home()
     assert run(CREDITS, ["init", "--default"], home).returncode == 0
     assert run(CREDITS, ["add", "--type", "VOUCHER", "--desc", "Comp 2-night stay",
-                         "--value", "2 nights", "--expiry", "2026-03-31",
-                         "--passenger", "Baruch", "--brand", "Hilton"], home).returncode == 0
-    assert run(CREDITS, ["add", "--type", "ECREDIT", "--desc", "Canceled BNA-JFK",
-                         "--value", "347.20", "--expiry", "2026-06-15",
-                         "--passenger", "Baruch", "--airline", "DL"], home).returncode == 0
+                         "--value", "2 nights", "--expiry", _offset_date(30),
+                         "--passenger", "Alex", "--brand", "Hilton"], home).returncode == 0
+    assert run(CREDITS, ["add", "--type", "ECREDIT", "--desc", "Canceled AAA-BBB",
+                         "--value", "123.45", "--expiry", _offset_date(106),
+                         "--passenger", "Alex", "--airline", "DL"], home).returncode == 0
     return home
 
 
@@ -472,7 +481,7 @@ def test_list_brand_filter_collapses_subbrands_to_chain():
     home = fresh_home()
     assert run(CREDITS, ["init", "--default"], home).returncode == 0
     assert run(CREDITS, ["add", "--type", "VOUCHER", "--desc", "Conrad stay", "--value",
-                         "1 night", "--passenger", "Baruch", "--brand", "Conrad"], home).returncode == 0
+                         "1 night", "--passenger", "Alex", "--brand", "Conrad"], home).returncode == 0
     hit = run(CREDITS, ["list", "--brand", "Hilton"], home)
     assert hit.returncode == 0 and "Conrad stay" in hit.stdout, \
         f"--brand Hilton should match a Conrad-tagged credit:\n{hit.stdout}"
@@ -485,11 +494,11 @@ def test_check_surfaces_hotel_credit_for_hotel_scenario():
     # The core bug: a hotel scenario must surface a brand-tagged credit (airline-only matching
     # never could). The use-it-or-lose-it prompt has to fire for hotel stays.
     home = _seeded_home_with_hotel_and_airline_credits()
-    r = run(CREDITS, ["check", "--scenario", "Hilton London, 3 nights"], home)
+    r = run(CREDITS, ["check", "--scenario", "Hilton Example Hotel, 3 nights"], home)
     assert r.returncode == 0, r.stderr
     assert "Comp 2-night stay" in r.stdout, f"hotel voucher should surface:\n{r.stdout}"
     assert "HILTON" in r.stdout, f"detected brand should be reported:\n{r.stdout}"
-    assert "Canceled BNA-JFK" not in r.stdout, f"airline credit must NOT surface for a hotel scenario:\n{r.stdout}"
+    assert "Canceled AAA-BBB" not in r.stdout, f"airline credit must NOT surface for a hotel scenario:\n{r.stdout}"
 
 
 def test_mixed_issuer_credit_surfaces_on_each_dimension():
@@ -500,12 +509,12 @@ def test_mixed_issuer_credit_surfaces_on_each_dimension():
     home = fresh_home()
     assert run(CREDITS, ["init", "--default"], home).returncode == 0
     assert run(CREDITS, ["add", "--type", "VOUCHER", "--desc", "Co-branded stay credit",
-                         "--value", "250", "--passenger", "Baruch",
+                         "--value", "250", "--passenger", "Alex",
                          "--airline", "DL", "--brand", "Hilton"], home).returncode == 0
-    airline = run(CREDITS, ["check", "--scenario", "Delta business JFK-CDG"], home)
+    airline = run(CREDITS, ["check", "--scenario", "Delta business BBB-DDD"], home)
     assert airline.returncode == 0 and "Co-branded stay credit" in airline.stdout, \
         f"a DL+Hilton credit must surface for an airline scenario on its airline dimension:\n{airline.stdout}"
-    hotel = run(CREDITS, ["check", "--scenario", "Hilton London, 2 nights"], home)
+    hotel = run(CREDITS, ["check", "--scenario", "Hilton Example Hotel, 2 nights"], home)
     assert hotel.returncode == 0 and "Co-branded stay credit" in hotel.stdout, \
         f"the same credit must surface for a hotel scenario on its brand dimension:\n{hotel.stdout}"
 
@@ -522,9 +531,9 @@ def test_check_hotel_credit_does_not_bleed_into_airline_scenario():
     # An airline scenario must surface only the airline credit — the hotel voucher must not
     # appear, and must not trigger the legacy "airline not specified" note.
     home = _seeded_home_with_hotel_and_airline_credits()
-    r = run(CREDITS, ["check", "--scenario", "Delta business JFK-CDG"], home)
+    r = run(CREDITS, ["check", "--scenario", "Delta business BBB-DDD"], home)
     assert r.returncode == 0, r.stderr
-    assert "Canceled BNA-JFK" in r.stdout, f"airline eCredit should surface:\n{r.stdout}"
+    assert "Canceled AAA-BBB" in r.stdout, f"airline eCredit should surface:\n{r.stdout}"
     assert "Comp 2-night stay" not in r.stdout, f"hotel voucher must not bleed into airline scenario:\n{r.stdout}"
     assert "airline not specified" not in r.stdout.lower(), \
         f"a brand-tagged credit must not get the 'airline not specified' note:\n{r.stdout}"
@@ -558,7 +567,7 @@ def test_brand_tagged_non_voucher_credit_no_cross_bleed():
     home = fresh_home()
     assert run(CREDITS, ["init", "--default"], home).returncode == 0
     assert run(CREDITS, ["add", "--type", "COMPANION", "--desc", "Hotel stay certificate",
-                         "--value", "1 certificate", "--passenger", "Baruch",
+                         "--value", "1 certificate", "--passenger", "Alex",
                          "--brand", "Hilton Honors"], home).returncode == 0
     airline = run(CREDITS, ["check", "--scenario", "Delta round-trip domestic companion fare"], home)
     assert airline.returncode == 0, airline.stderr
@@ -567,7 +576,7 @@ def test_brand_tagged_non_voucher_credit_no_cross_bleed():
     assert "Companion certificate may apply" not in airline.stdout, \
         f"the airline-era companion heuristic must not fire for a hotel credit:\n{airline.stdout}"
     # ...but it DOES surface for the matching hotel scenario.
-    hotel = run(CREDITS, ["check", "--scenario", "Hilton London, 2 nights"], home)
+    hotel = run(CREDITS, ["check", "--scenario", "Hilton Example Hotel, 2 nights"], home)
     assert hotel.returncode == 0 and "Hotel stay certificate" in hotel.stdout, \
         f"the brand-tagged COMPANION should surface for a Hilton scenario:\n{hotel.stdout}"
 
@@ -577,7 +586,7 @@ def test_unambiguous_brand_phrase_still_matches():
     home = fresh_home()
     assert run(CREDITS, ["init", "--default"], home).returncode == 0
     assert run(CREDITS, ["add", "--type", "VOUCHER", "--desc", "Free night", "--value",
-                         "1 night", "--passenger", "Baruch", "--brand", "Marriott"], home).returncode == 0
+                         "1 night", "--passenger", "Alex", "--brand", "Marriott"], home).returncode == 0
     r = run(CREDITS, ["check", "--scenario", "Courtyard by Marriott, 2 nights"], home)
     assert r.returncode == 0 and "Free night" in r.stdout and "MARRIOTT" in r.stdout, \
         f"the 'Courtyard by Marriott' phrase should surface the MARRIOTT credit:\n{r.stdout}"
@@ -588,8 +597,8 @@ def test_airline_only_check_unchanged_back_compat():
     home = fresh_home()
     assert run(CREDITS, ["init", "--default"], home).returncode == 0
     assert run(CREDITS, ["add", "--type", "ECREDIT", "--desc", "AA repo credit", "--value",
-                         "189.50", "--passenger", "Kid", "--airline", "AA"], home).returncode == 0
-    r = run(CREDITS, ["check", "--scenario", "American Airlines BNA-ORD economy"], home)
+                         "67.89", "--passenger", "Sam", "--airline", "AA"], home).returncode == 0
+    r = run(CREDITS, ["check", "--scenario", "American Airlines AAA-CCC economy"], home)
     assert r.returncode == 0 and "AA repo credit" in r.stdout, \
         f"airline matching must still work unchanged:\n{r.stdout}"
 
@@ -598,16 +607,16 @@ def test_airline_only_check_unchanged_back_compat():
 
 _HOTEL_FILE_ARGS = [
     "--store", "hotel", "file",
-    "--brand", "Hilton", "--property", "Hilton London Angel Islington",
-    "--reservation", "3434402137", "--stay-dates", "2026-05-05/2026-05-08",
-    "--loyalty-status", "Hilton Honors Gold", "--passenger", "Baruch Sadogursky",
+    "--brand", "Hilton", "--property", "Example Hotel Downtown",
+    "--reservation", "RES-000000", "--stay-dates", _STAY_DATES,
+    "--loyalty-status", "Hilton Honors Gold", "--passenger", "Alex Example",
     "--category", "HABITABILITY", "--severity", "MAJOR",
     "--summary", "No hot water for 2 of 3 nights", "--outcome", "Full stay refund + points",
 ]
 
 _AIRLINE_FILE_ARGS = [
-    "file", "--airline", "DL", "--flight", "DL1234", "--flight-date", "2026-01-15",
-    "--route", "BNA-JFK", "--passenger", "Baruch Sadogursky", "--category", "CANCELLATION",
+    "file", "--airline", "DL", "--flight", "DL0001", "--flight-date", _FLIGHT_DATE,
+    "--route", "AAA-BBB", "--passenger", "Alex Example", "--category", "CANCELLATION",
     "--severity", "MAJOR", "--summary", "Cancelled 2hrs before", "--outcome", "Full refund",
 ]
 
@@ -621,9 +630,9 @@ def test_hotel_store_file_list_check_resolve_roundtrip():
     assert f.returncode == 0 and "#1" in f.stdout and "HABITABILITY" in f.stdout, \
         f"hotel file failed:\n{f.stdout}{f.stderr}"
     lst = run(BANK, ["--store", "hotel", "list"], home)
-    assert lst.returncode == 0 and "Hilton London Angel" in lst.stdout and "HABITABILITY" in lst.stdout, \
+    assert lst.returncode == 0 and "Example Hotel" in lst.stdout and "HABITABILITY" in lst.stdout, \
         f"hotel list missing the entry:\n{lst.stdout}"
-    chk = run(BANK, ["--store", "hotel", "check", "--brand", "Hilton", "--passenger", "Baruch"], home)
+    chk = run(BANK, ["--store", "hotel", "check", "--brand", "Hilton", "--passenger", "Alex"], home)
     assert chk.returncode == 0 and "HABITABILITY" in chk.stdout, f"hotel check failed:\n{chk.stdout}"
     rv = run(BANK, ["--store", "hotel", "resolve", "--id", "1", "--resolution", "RESOLVED",
                     "--note", "2-night refund + 30K Honors points"], home)
@@ -642,11 +651,11 @@ def test_hotel_and_airline_stores_are_independent():
     assert "#1" in a.stdout and "#1" in h.stdout, \
         f"each store should have its own ID space starting at 1:\n{a.stdout}\n{h.stdout}"
     air = run(BANK, ["list"], home)  # default store = airline
-    assert "DL1234" in air.stdout, f"airline list should show the airline complaint:\n{air.stdout}"
+    assert "DL0001" in air.stdout, f"airline list should show the airline complaint:\n{air.stdout}"
     assert "Hilton" not in air.stdout and "HABITABILITY" not in air.stdout, \
         f"the hotel complaint must not leak into the airline list:\n{air.stdout}"
     hot = run(BANK, ["--store", "hotel", "list"], home)
-    assert "Hilton" in hot.stdout and "DL1234" not in hot.stdout, \
+    assert "Hilton" in hot.stdout and "DL0001" not in hot.stdout, \
         f"the airline complaint must not leak into the hotel list:\n{hot.stdout}"
 
 
@@ -656,15 +665,15 @@ def test_category_vocab_is_store_specific():
     assert run(BANK, ["init", "--default"], home).returncode == 0
     # airline category in the hotel store → rejected
     bad_hotel = ["--store", "hotel", "file", "--brand", "Hilton", "--property", "P",
-                 "--reservation", "1", "--stay-dates", "2026-05-05/2026-05-06",
+                 "--reservation", "1", "--stay-dates", _STAY_DATES,
                  "--loyalty-status", "Gold", "--passenger", "B", "--category", "CANCELLATION",
                  "--severity", "MINOR", "--summary", "s", "--outcome", "o"]
     r1 = run(BANK, bad_hotel, home)
     assert r1.returncode == 1 and "invalid category" in r1.stderr.lower(), \
         f"airline category must be rejected in the hotel store:\n{r1.stderr}"
     # hotel category in the airline store → rejected
-    bad_airline = ["file", "--airline", "DL", "--flight", "DL1", "--flight-date", "2026-01-15",
-                   "--route", "BNA-JFK", "--passenger", "B", "--category", "HABITABILITY",
+    bad_airline = ["file", "--airline", "DL", "--flight", "DL1", "--flight-date", _FLIGHT_DATE,
+                   "--route", "AAA-BBB", "--passenger", "B", "--category", "HABITABILITY",
                    "--severity", "MINOR", "--summary", "s", "--outcome", "o"]
     r2 = run(BANK, bad_airline, home)
     assert r2.returncode == 1 and "invalid category" in r2.stderr.lower(), \
@@ -739,11 +748,11 @@ def test_every_command_emits_one_json_object():
     assert _json_out(init)["state"] == "ready"
 
     run(CREDITS, ["add", "--type", "ECREDIT", "--desc", "DL credit", "--value", "200.00",
-                  "--airline", "DL", "--passenger", "Baruch Sadogursky"], home)
+                  "--airline", "DL", "--passenger", "Alex Example"], home)
 
     for argv in (["status", "--json"], ["list", "--json"], ["expiring", "--json"],
                  ["summary", "--json"],
-                 ["check", "--json", "--scenario", "Delta business JFK-CDG"]):
+                 ["check", "--json", "--scenario", "Delta business BBB-DDD"]):
         out = _json_out(run(CREDITS, argv, home))
         assert isinstance(out, dict), f"{argv[0]} did not emit an object: {out}"
 
@@ -772,12 +781,12 @@ def test_check_json_separates_other_passenger_matches():
     """A family member off the trip lands in other_passenger_matches, not matches."""
     home = _mktemp("json-check-")
     run(CREDITS, ["init", "--default"], home)
-    run(CREDITS, ["add", "--type", "ECREDIT", "--desc", "AA kid credit", "--value", "189.50",
-                  "--airline", "AA", "--passenger", "Kid Sadogursky"], home)
+    run(CREDITS, ["add", "--type", "ECREDIT", "--desc", "AA kid credit", "--value", "67.89",
+                  "--airline", "AA", "--passenger", "Sam Example"], home)
 
     out = _json_out(run(CREDITS, ["check", "--json", "--scenario",
-                                  "American Airlines BNA-ORD economy repo",
-                                  "--passengers", "Baruch"], home))
+                                  "American Airlines AAA-CCC economy repo",
+                                  "--passengers", "Alex"], home))
     assert out["matches"] == []
     assert len(out["other_passenger_matches"]) == 1
     other = out["other_passenger_matches"][0]
@@ -898,12 +907,12 @@ def test_check_reports_detections_on_an_empty_store():
     home = _mktemp("json-empty-check-")
     run(CREDITS, ["init", "--default"], home)
     out = _json_out(run(CREDITS, ["check", "--json", "--scenario",
-                                  "Delta business JFK-CDG"], home))
+                                  "Delta business BBB-DDD"], home))
     assert out["airlines_detected"] == ["DL"], out
     assert out["match_count"] == 0
 
     hotel = _json_out(run(CREDITS, ["check", "--json", "--scenario",
-                                    "Hilton London, 3 nights"], home))
+                                    "Hilton Example Hotel, 3 nights"], home))
     assert hotel["brands_detected"] == ["HILTON"], hotel
 
 
@@ -916,16 +925,16 @@ def _bank_json(args, home, stdin_text=None):
     return json.loads(r.stdout), r.returncode
 
 
-_AIRLINE_FILE = ["file", "--airline", "DL", "--flight", "DL1234",
-                 "--flight-date", "2026-01-15", "--route", "ATL-SFO",
-                 "--passenger", "J Baruch", "--category", "DELAY",
+_AIRLINE_FILE = ["file", "--airline", "DL", "--flight", "DL0001",
+                 "--flight-date", _FLIGHT_DATE, "--route", "EEE-FFF",
+                 "--passenger", "A Example", "--category", "DELAY",
                  "--severity", "MAJOR", "--summary", "6h delay", "--outcome", "refund"]
 
 
 _HOTEL_FILE = ["--store", "hotel", "file", "--brand", "Hilton",
-               "--property", "Hilton London", "--reservation", "34344",
-               "--stay-dates", "2026-05-05/2026-05-08", "--loyalty-status", "Gold",
-               "--passenger", "J Baruch", "--category", "HABITABILITY",
+               "--property", "Example Hotel", "--reservation", "RES-000001",
+               "--stay-dates", _STAY_DATES, "--loyalty-status", "Gold",
+               "--passenger", "A Example", "--category", "HABITABILITY",
                "--severity", "MAJOR", "--summary", "No hot water", "--outcome", "refund"]
 
 
@@ -953,7 +962,7 @@ def test_bank_update_corrects_fields_assessed_wrong_at_intake():
     assert listed["severity"] == "RIGHTS_VIOLATION"
     assert listed["summary"] == "Cancelled, no rebooking"
     assert listed["outcome_requested"] == "refund", "an omitted field must be preserved"
-    assert listed["route"] == "ATL-SFO"
+    assert listed["route"] == "EEE-FFF"
 
     checked = _json_out(run(BANK, ["check", "--json", "--airline", "DL"], home))
     assert len(checked["matches"]) == 1, f"update must not duplicate the complaint: {checked}"
@@ -963,11 +972,11 @@ def test_bank_update_rebuilds_the_heading_when_the_incident_changes():
     """The heading names the incident; leaving it stale would describe an older record."""
     home = _filed_bank("bank-heading-")
     run(BANK, ["update", "--json", "--id", "1", "--category", "CANCELLATION",
-               "--route", "ATL-LAX"], home)
+               "--route", "EEE-GGG"], home)
     bank = os.path.join(home, ".claude", "complaint-bank", "complaints.md")
     with open(bank) as fh:
         text = fh.read()
-    assert "### #1 — [CANCELLATION] DL1234 ATL-LAX 2026-01-15" in text, text
+    assert f"### #1 — [CANCELLATION] DL0001 EEE-GGG {_FLIGHT_DATE}" in text, text
 
 
 def test_bank_update_validates_the_vocabulary_per_store():
@@ -1146,7 +1155,7 @@ def test_bank_prose_mode_is_unchanged_by_default():
     assert run(BANK, ["init", "--default"], home).returncode == 0
     assert run(BANK, _AIRLINE_FILE, home).returncode == 0
     r = run(BANK, ["list"], home)
-    assert "Resolution" in r.stdout and "DL1234" in r.stdout, r.stdout
+    assert "Resolution" in r.stdout and "DL0001" in r.stdout, r.stdout
     assert not r.stdout.lstrip().startswith("{"), "prose mode must not emit JSON"
 # ── schema_version stamping (credits-tracker only) ────────────────────────────
 
@@ -1578,13 +1587,13 @@ def test_update_fills_in_details_that_arrive_later():
     home = _voucher_home("update-later-")
     payload = _json_out(run(CREDITS, ["update", "--json", "--id", "1",
                                       "--expiry", "2024-06-30",
-                                      "--confirmation", "BA-VCH-99812",
+                                      "--confirmation", "REF-0000",
                                       "--restrictions", "Non-transferable"], home))
     assert payload["fields_changed"] == ["Confirmation", "Expiry", "Restrictions"], payload
 
     credit = _json_out(run(CREDITS, ["list", "--json"], home))["credits"][0]
     assert credit["expiry"] == "2024-06-30"
-    assert credit["confirmation"] == "BA-VCH-99812"
+    assert credit["confirmation"] == "REF-0000"
     assert credit["restrictions"] == "Non-transferable"
     assert credit["value"] == "150.00", "an omitted field must be preserved, not cleared"
     assert credit["airline"] == "BA"
@@ -1662,14 +1671,14 @@ def test_update_reaches_a_deposit_but_still_refuses_an_expiry():
     """Deposits are current records too — a case number can arrive late for them as well."""
     home = _mktemp("update-deposit-")
     run(CREDITS, ["init", "--default"], home)
-    run(CREDITS, ["add", "--json", "--type", "MILES", "--desc", "8,000 SkyMiles",
-                  "--value", "8000 miles", "--airline", "DL"], home)
+    run(CREDITS, ["add", "--json", "--type", "MILES", "--desc", "6,000 SkyMiles",
+                  "--value", "6000 miles", "--airline", "DL"], home)
 
     payload = _json_out(run(CREDITS, ["update", "--json", "--id", "1",
-                                      "--confirmation", "Case 19912032"], home))
+                                      "--confirmation", "CASE-0001"], home))
     assert payload["updated"]["section"] == "compensation", payload
     assert _json_out(run(CREDITS, ["history", "--json"], home))["deposits"][0]["confirmation"] \
-        == "Case 19912032"
+        == "CASE-0001"
 
     r = run(CREDITS, ["update", "--json", "--id", "1", "--expiry", "2024-01-01"], home)
     assert r.returncode != 0
@@ -1686,28 +1695,29 @@ def test_expiry_decisions_read_the_injected_reference_not_the_wall_clock():
     """
     home = _mktemp("clock-seam-")
     run(CREDITS, ["init", "--default"], home)
-    run(CREDITS, ["add", "--json", "--type", "ECREDIT", "--desc", "Expires mid-2026",
-                  "--value", "100.00", "--expiry", "2026-06-15"], home)
+    run(CREDITS, ["add", "--json", "--type", "ECREDIT", "--desc", "Expires within 120 days",
+                  "--value", "100.00", "--expiry", _offset_date(106)], home)
 
     # Frozen before the expiry: live, and inside a 120-day window.
     early = _json_out(run(CREDITS, ["expiring", "--json", "--days", "120"], home,
-                          today="2026-03-01"))
+                          today=FROZEN_TODAY))
     assert [e["id"] for e in early["expiring"]] == [1], early
-    assert early["as_of"] == "2026-03-01", "the payload must report the injected date"
+    assert early["as_of"] == FROZEN_TODAY, "the payload must report the injected date"
     assert early["expiring"][0]["expired"] is False, early
     assert early["expiring"][0]["days_left"] > 0, early
 
     # Frozen after it: the same record now reads as expired against the same window.
+    after_expiry = _offset_date(122)
     late = _json_out(run(CREDITS, ["expiring", "--json", "--days", "120"], home,
-                         today="2026-07-01"))
-    assert late["as_of"] == "2026-07-01", late
+                         today=after_expiry))
+    assert late["as_of"] == after_expiry, late
     assert late["expiring"][0]["expired"] is True, late
     assert late["expiring"][0]["days_left"] < 0, late
 
-    listed = _json_out(run(CREDITS, ["list", "--json"], home, today="2026-07-01"))
+    listed = _json_out(run(CREDITS, ["list", "--json"], home, today=after_expiry))
     assert listed["credits"][0]["expired"] is True, listed
     assert _json_out(run(CREDITS, ["list", "--json"], home,
-                         today="2026-03-01"))["credits"][0]["expired"] is False
+                         today=FROZEN_TODAY))["credits"][0]["expired"] is False
 
 
 def test_a_malformed_reference_date_is_fatal_not_ignored():
@@ -1813,36 +1823,36 @@ def test_a_carriage_return_is_rejected_too():
 
 # ── compensation deposits: history, not inventory ─────────────────────────────
 
-_V1_STORE_WITH_DEPOSITS = """# Flight Credits, Vouchers & Upgrade Certificates Inventory
+_V1_STORE_WITH_DEPOSITS = f"""# Flight Credits, Vouchers & Upgrade Certificates Inventory
 
 ## Active Credits
 
 <!-- CREDITS_START — do not edit this marker -->
 
-### #1 — [COMP] 25,000 SkyMiles goodwill (Case 18758214)
+### #1 — [COMP] 12,000 SkyMiles goodwill (CASE-0000)
 - **Schema version**: 1
-- **Value**: 25000 miles
+- **Value**: 12000 miles
 - **Airline**: DL
-- **Confirmation**: Case 18758214
-- **Added**: 2026-03-01
+- **Confirmation**: CASE-0000
+- **Added**: 2020-01-01
 - **Unknown field**: preserve me
 
-### #2 — [COMP] Delta Reserve companion cert 2026
+### #2 — [COMP] Delta Reserve companion cert 2020
 - **Schema version**: 1
 - **Value**: 1 certificate
 - **Expiry**: 2024-01-31
 - **Airline**: DL
 - **Added**: 2026-01-15
 
-### #3 — [COMP] 30,000 Hilton Honors points goodwill
+### #3 — [COMP] 24,000 Hilton Honors points goodwill
 - **Schema version**: 1
-- **Value**: 30,000 Hilton Honors points
+- **Value**: 24,000 Hilton Honors points
 - **Brand**: HILTON
-- **Added**: 2026-05-02
+- **Added**: {_offset_date(62)}
 
-### #4 — [ECREDIT] Canceled BNA-JFK
+### #4 — [ECREDIT] Canceled AAA-BBB
 - **Schema version**: 1
-- **Value**: 347.20
+- **Value**: 123.45
 - **Expiry**: 2024-12-15
 - **Airline**: DL
 - **Added**: 2026-02-01
@@ -1868,7 +1878,7 @@ def _v1_store_home(prefix):
 def test_migration_moves_miles_and_points_grants_out_of_inventory():
     """Deposits have no held-then-applied lifecycle, so they are not inventory.
 
-    An airline granting 25,000 miles deposits them on the spot. Sitting in Active
+    An airline granting 12,000 miles deposits them on the spot. Sitting in Active
     they were counted as available forever, and `use` was the only exit — asserting
     an application event that never happened.
     """
@@ -1888,20 +1898,20 @@ def test_migration_moves_miles_and_points_grants_out_of_inventory():
 
 
 def test_deposit_classification_covers_the_value_shapes_the_store_uses():
-    """Every unit shape seen in the live store, and the non-deposits it must not touch.
+    """Cover supported deposit formats and credits that must remain active.
 
     An earlier pattern allowed at most one word between the amount and the unit, so
-    "30,000 Hilton Honors points" — taken straight from the store — stayed in Active.
+    "24,000 Hilton Honors points" stayed in Active.
     The first fixture happened to use the one-word variant and passed anyway, which is
     a test written against the implementation rather than the requirement.
     """
     tracker = _load_tracker()
     deposits = {
-        "25000 miles": "MILES",
-        "30,000 Honors points": "POINTS",
-        "30,000 Hilton Honors points": "POINTS",
-        "8,000 SkyMiles": "MILES",
-        "25,000 American AAdvantage miles": "MILES",
+        "12000 miles": "MILES",
+        "24,000 Honors points": "POINTS",
+        "24,000 Hilton Honors points": "POINTS",
+        "6,000 SkyMiles": "MILES",
+        "12,000 American AAdvantage miles": "MILES",
         "5,000 AAdvantage miles": "MILES",
     }
     for value, unit in deposits.items():
@@ -1911,7 +1921,7 @@ def test_deposit_classification_covers_the_value_shapes_the_store_uses():
     # A false positive moves a genuine credit out of the available set, so these matter
     # more than the misses: none of them may classify as a deposit. The last two are why
     # the pattern is anchored at both ends — unanchored, each contained a unit and matched.
-    for value in ["1 certificate", "347.20", "$200.00", "2 nights", "1 upgrade certificate",
+    for value in ["1 certificate", "123.45", "$200.00", "2 nights", "1 upgrade certificate",
                   "5000 miles voucher", "1 certificate for 5000 miles travel"]:
         got = tracker.deposit_unit([f"- **Value**: {value}"])
         assert got is None, f"{value!r} must not be treated as a deposit, got {got!r}"
@@ -1928,9 +1938,9 @@ def test_migration_relocates_a_deposit_logged_under_any_type():
     os.makedirs(store)
     with open(os.path.join(store, "inventory.md"), "w") as fh:
         fh.write(_V1_STORE_WITH_DEPOSITS.replace(
-            "### #4 — [ECREDIT] Canceled BNA-JFK\n"
+            "### #4 — [ECREDIT] Canceled AAA-BBB\n"
             "- **Schema version**: 1\n"
-            "- **Value**: 347.20",
+            "- **Value**: 123.45",
             "### #4 — [VOUCHER] 12,000 SkyMiles goodwill\n"
             "- **Schema version**: 1\n"
             "- **Value**: 12,000 SkyMiles"))
@@ -1953,9 +1963,9 @@ def test_migration_leaves_a_newer_miles_record_where_it_is():
     os.makedirs(store)
     with open(os.path.join(store, "inventory.md"), "w") as fh:
         fh.write(_V1_STORE_WITH_DEPOSITS.replace(
-            "### #1 — [COMP] 25,000 SkyMiles goodwill (Case 18758214)\n"
+            "### #1 — [COMP] 12,000 SkyMiles goodwill (CASE-0000)\n"
             "- **Schema version**: 1",
-            "### #1 — [COMP] 25,000 SkyMiles goodwill (Case 18758214)\n"
+            "### #1 — [COMP] 12,000 SkyMiles goodwill (CASE-0000)\n"
             "- **Schema version**: 99"))
 
     payload = _json_out(run(CREDITS, ["migrate", "--json"], home))
@@ -1973,8 +1983,8 @@ def test_migration_leaves_a_newer_miles_record_where_it_is():
 def test_migration_renames_comp_to_companion():
     """`COMP` reads as "compensation" and means Companion Certificate.
 
-    Nothing rejected the misreading, and every COMP row in the live store turned out to
-    be a mistyped miles or points grant. Those move out on their Value; what remains is
+    The old label allowed miles and points grants to be filed as certificates.
+    Migration moves deposits out based on their Value. The remaining type is
     renamed so the next reader cannot make the same mistake.
     """
     home = _v1_store_home("rename-comp-")
@@ -2040,7 +2050,7 @@ def test_migration_preserves_fields_the_formatter_does_not_know():
     with open(os.path.join(home, ".claude", "travel-credits", "inventory.md")) as fh:
         after = fh.read()
     assert "- **Unknown field**: preserve me" in after, f"field dropped:\n{after}"
-    assert "Case 18758214" in after
+    assert "CASE-0000" in after
 
 
 def test_deposits_are_excluded_from_matching_expiry_and_the_total():
@@ -2059,7 +2069,7 @@ def test_deposits_are_excluded_from_matching_expiry_and_the_total():
         "a deposit is not an undated credit — it is not a credit"
 
     summary = _json_out(run(CREDITS, ["summary", "--json"], home))
-    assert summary["total_monetary_value"] == 347.20, \
+    assert summary["total_monetary_value"] == 123.45, \
         f"deposits must not count as available value: {summary}"
 
 
@@ -2079,8 +2089,8 @@ def test_a_deposit_has_no_use_transition():
 def test_adding_a_deposit_writes_to_history_not_inventory():
     home = _mktemp("deposits-add-")
     run(CREDITS, ["init", "--default"], home)
-    assert run(CREDITS, ["add", "--json", "--type", "MILES", "--desc", "8,000 SkyMiles goodwill",
-                         "--value", "8000 miles", "--airline", "DL"], home).returncode == 0
+    assert run(CREDITS, ["add", "--json", "--type", "MILES", "--desc", "6,000 SkyMiles goodwill",
+                         "--value", "6000 miles", "--airline", "DL"], home).returncode == 0
 
     assert _json_out(run(CREDITS, ["list", "--json"], home))["count"] == 0
     assert _json_out(run(CREDITS, ["history", "--json"], home))["count"] == 1
@@ -2106,7 +2116,7 @@ def test_migration_adds_the_compensation_section_to_an_older_store():
     with open(os.path.join(home, ".claude", "travel-credits", "inventory.md")) as fh:
         after = fh.read()
     assert "COMPENSATION_START" in after and "COMPENSATION_END" in after
-    assert "Canceled BNA-JFK" in after, "untouched records must survive the section append"
+    assert "Canceled AAA-BBB" in after, "untouched records must survive the section append"
 
 
 def test_only_advocate_invokes_the_internal_prior_compensation_command():
@@ -2256,7 +2266,7 @@ def test_prior_compensation_migrates_once_and_matches_standalone_views():
     home, explicit_home = fresh_home(), fresh_home()
     sections = dict(
         active=[
-            _prior_row(1, version=1, extra="- **Expiry**: 2026-03-10\n"),
+            _prior_row(1, version=1, extra=f"- **Expiry**: {_offset_date(9)}\n"),
             _prior_row(2, kind="GIFT", passenger=""),
             _prior_row(3, kind="COMP", value="500 miles", version=1,
                        extra="- **Unknown field**: keep this\n"),
@@ -2501,17 +2511,17 @@ def main():
 
 # A pre-v2 store whose miles grants sit in the ARCHIVE, already marked used. v2
 # scanned Active only, so these were never classified by Value and v3's rename
-# turned them into COMPANION — the shape found in the live store, reproduced here
-# with its real values (25,000 and 8,000 SkyMiles).
+# turned them into certificates. Reproduce the archive layout
+# with fictional grants and redemption details.
 _V1_STORE_ARCHIVED_DEPOSITS = """# Travel Credits Inventory
 
 ## Active Credits
 
 <!-- CREDITS_START — do not edit this marker -->
 
-### #9 — [ECREDIT] Canceled BNA-JFK
+### #9 — [ECREDIT] Canceled AAA-BBB
 - **Schema version**: 1
-- **Value**: 347.20
+- **Value**: 123.45
 - **Expiry**: 2024-12-15
 - **Airline**: DL
 - **Added**: 2026-02-01
@@ -2521,22 +2531,22 @@ _V1_STORE_ARCHIVED_DEPOSITS = """# Travel Credits Inventory
 
 <!-- ARCHIVE_START — do not edit this marker -->
 
-### #1 — [COMP] 25,000 SkyMiles goodwill bonus — DL5997 LHR-JFK
+### #1 — [COMP] 12,000 SkyMiles goodwill bonus — DL0003 GGG-BBB
 - **Schema version**: 1
-- **Value**: 25000 miles
-- **Passenger**: Baruch Sadogursky
+- **Value**: 12000 miles
+- **Passenger**: Alex Example
 - **Airline**: DL
-- **Added**: 2026-03-01
-- **Used date**: 2026-08-09
-- **Used note**: Reported used by Baruch 2026-08-09
+- **Added**: 2020-01-01
+- **Used date**: 2020-02-01
+- **Used note**: Reported used by Alex 2020-02-01
 
-### #3 — [COMP] Delta Reserve companion cert 2026
+### #3 — [COMP] Delta Reserve companion cert 2020
 - **Schema version**: 1
 - **Value**: 1 certificate
-- **Passenger**: Baruch Sadogursky
+- **Passenger**: Alex Example
 - **Airline**: DL
-- **Added**: 2026-03-01
-- **Used date**: 2026-08-09
+- **Added**: 2020-01-01
+- **Used date**: 2020-02-01
 <!-- ARCHIVE_END — do not edit this marker -->
 """
 
@@ -2567,7 +2577,7 @@ def test_migration_relocates_a_miles_grant_stranded_in_the_archive():
 
     deposits = _json_out(run(CREDITS, ["history", "--json"], home))["deposits"]
     assert [d["id"] for d in deposits] == [1], deposits
-    assert deposits[0]["value"] == "25000 miles", deposits[0]
+    assert deposits[0]["value"] == "12000 miles", deposits[0]
 
 
 def test_a_real_companion_cert_stays_in_the_archive():
@@ -2591,8 +2601,8 @@ def test_relocating_an_archived_grant_sheds_its_used_state():
 
     with open(os.path.join(home, ".claude", "travel-credits", "inventory.md")) as fh:
         after = fh.read()
-    assert "Reported used by Baruch 2026-08-09" not in after, after
-    assert "**Used date**: 2026-08-09\n- **Passenger**: Baruch Sadogursky" not in after
+    assert "Reported used by Alex 2020-02-01" not in after, after
+    assert "**Used date**: 2020-02-01\n- **Passenger**: Alex Example" not in after
 
     # #3 is a genuine cert that stays archived and keeps its own used date.
     assert "**Used date**" in after, "the untouched archive row lost its used state"
@@ -2605,8 +2615,8 @@ def test_the_shed_used_state_is_reported_not_silently_dropped():
 
     entry = {e["id"]: e for e in payload["archived_deposits_relocated"]}[1]
     assert entry["dropped_used_state"] == {
-        "Used date": "2026-08-09",
-        "Used note": "Reported used by Baruch 2026-08-09",
+        "Used date": "2020-02-01",
+        "Used note": "Reported used by Alex 2020-02-01",
     }, entry
 
 

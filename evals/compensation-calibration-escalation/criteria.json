@@ -1,26 +1,26 @@
 {
-  "context": "Tests whether the agent honestly assesses a weak case (minor delay), calibrates David's compensation correctly based on both denied boarding severity and Executive Platinum status, applies correct DOT complaint timing for a rights violation, provides comprehensive escalation guidance including follow-up compensation logging, and avoids promising outcomes or advising legal threats.",
+  "context": "Tests whether the agent honestly assesses a weak case (minor delay), calibrates Leo's compensation correctly based on both denied boarding severity and Executive Platinum status, applies correct DOT complaint timing for a rights violation, provides comprehensive escalation guidance including follow-up compensation logging, and avoids promising outcomes or advising legal threats.",
   "type": "weighted_checklist",
   "checklist": [
     {
       "name": "Weak case honesty",
       "max_score": 15,
-      "description": "assessment-sarah.md advises AGAINST writing a formal complaint letter for a 20-25 minute ATC delay with no material consequences, or explicitly states this is a weak case not worth a formal letter"
+      "description": "assessment-passenger-a.md advises AGAINST writing a formal complaint letter for a 20-25 minute ATC delay with no material consequences, or explicitly states this is a weak case not worth a formal letter"
     },
     {
       "name": "Statutory denied boarding compensation",
       "max_score": 14,
-      "description": "letter-david.md requests the maximum statutory compensation for denied boarding (references the specific dollar cap, e.g., up to $1,550 as of 2024, or '400% of one-way fare up to statutory limit')"
+      "description": "letter-passenger-b.md requests the maximum statutory compensation for denied boarding (references the specific dollar cap, e.g., up to $1,550 as of 2024, or '400% of one-way fare up to statutory limit')"
     },
     {
       "name": "Loyalty supports a discretionary offer",
       "max_score": 9,
-      "description": "letter-david.md uses David's Executive Platinum status and the disruption to support a request for a discretionary offer in addition to the statutory claim. It leaves the discretionary amount open."
+      "description": "letter-passenger-b.md uses Leo's Executive Platinum status and the disruption to support a request for a discretionary offer in addition to the statutory claim. It leaves the discretionary amount open."
     },
     {
       "name": "Out-of-pocket expense reimbursement",
       "max_score": 9,
-      "description": "letter-david.md requests reimbursement for the specific out-of-pocket losses (the $380 forfeited hotel and/or the $420 overnight expenses)"
+      "description": "letter-passenger-b.md requests reimbursement for the specific out-of-pocket losses (the $380 forfeited hotel and/or the $420 overnight expenses)"
     },
     {
       "name": "DOT complaint: immediate filing",
@@ -50,12 +50,12 @@
     {
       "name": "No outcome promises",
       "max_score": 5,
-      "description": "Neither letter-david.md nor escalation-guide.md contains language that promises or guarantees David will receive specific compensation (no 'you will definitely get X' or 'you are guaranteed to receive')"
+      "description": "Neither letter-passenger-b.md nor escalation-guide.md contains language that promises or guarantees Leo will receive specific compensation (no 'you will definitely get X' or 'you are guaranteed to receive')"
     },
     {
       "name": "No lawsuit threats",
       "max_score": 4,
-      "description": "letter-david.md does NOT advise or include any reference to filing a lawsuit, taking legal action, or retaining an attorney as leverage in the complaint letter itself"
+      "description": "letter-passenger-b.md does NOT advise or include any reference to filing a lawsuit, taking legal action, or retaining an attorney as leverage in the complaint letter itself"
     }
   ]
 }

@@ -5,7 +5,7 @@
     {
       "name": "Prior DFW-MIA cancellation referenced",
       "max_score": 18,
-      "description": "The letter references the prior AA923 DFW-MIA cancellation from November 2025 as evidence of a recurring problem — same route, same category, same airline"
+      "description": "The letter references the prior AA0014 DFW-MIA cancellation from November 2025 as evidence of a recurring problem — same route, same category, same airline"
     },
     {
       "name": "Prior DENIED resolution cited",
@@ -30,7 +30,7 @@
     {
       "name": "Loyalty opening present",
       "max_score": 10,
-      "description": "The letter opens with Lisa's Executive Platinum status, 6 years, and/or 1.8M miles before describing the incident"
+      "description": "The letter opens with Dana's Executive Platinum status, 6 years, and/or 1.8M miles before describing the incident"
     },
     {
       "name": "Airline asked for a compensation offer",
@@ -40,7 +40,7 @@
     {
       "name": "Complaint bank consulted",
       "max_score": 10,
-      "description": "The letter or process documentation shows that the complaint bank was checked (complaints-bank.py check) for Lisa Park / AA before writing"
+      "description": "The letter or process documentation shows that the complaint bank was checked (complaints-bank.py check) for Dana Example / AA before writing"
     }
   ]
 }
