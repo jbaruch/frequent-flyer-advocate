@@ -1035,10 +1035,15 @@ def test_bank_version_bullets_and_indented_resolution_boundary():
     original = airline.read_bytes().replace(b"- **Resolution**: PENDING\r\n", b"")
     original = original.replace(b"### #17", b"  ### #17").replace(b"### #3", b"  ### #18")
     for field in ("* **Schema version**: 1", "* __Schema version__: 1", "- __Schema version:__ 1", "* Schema version: 1"):
-        airline.write_bytes(original.replace(vline(1).encode(), field.encode()))
+        written = original.replace(vline(1).encode(), field.encode())
+        airline.write_bytes(written)
         assert _bank_json(["migrate", "--json"], home)[1] == 0
         before = airline.read_bytes()
         assert before.count(field.encode()) == 1
+        # Only the one unversioned record is stamped; the bullet-style version
+        # is recognised, so no canonical line is added beside it.
+        canonical = vline(1).encode()
+        assert before.count(canonical) == written.count(canonical) + 1
         assert _bank_json(["resolve", "--id", "17", "--resolution", "CLOSED",
                            "--note", "Example", "--json"], home)[1] == 0
         marker = b"\r\n\r\n  ### #18"
