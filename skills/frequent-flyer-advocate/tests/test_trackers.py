@@ -635,7 +635,7 @@ def test_hotel_store_file_list_check_resolve_roundtrip():
     chk = run(BANK, ["--store", "hotel", "check", "--brand", "Hilton", "--passenger", "Alex"], home)
     assert chk.returncode == 0 and "HABITABILITY" in chk.stdout, f"hotel check failed:\n{chk.stdout}"
     rv = run(BANK, ["--store", "hotel", "resolve", "--id", "1", "--resolution", "RESOLVED",
-                    "--note", "2-night refund + 30K Honors points"], home)
+                    "--note", "7 Example Galaxy tokens"], home)
     assert rv.returncode == 0, f"hotel resolve failed:\n{rv.stderr}"
     chk2 = run(BANK, ["--store", "hotel", "check", "--brand", "Hilton"], home)
     assert "RESOLVED" in chk2.stdout, f"resolution not reflected:\n{chk2.stdout}"
@@ -1018,7 +1018,8 @@ def test_bank_refuses_bad_versions_before_publishing_any_change():
     home, airline, hotel = _import_bank()
     original = airline.read_bytes()
     source = hotel.read_text()
-    for version in (vline(2), vline(0), vline("unknown"), "schema_version: 2",
+    for version in (vline(2), vline(0), "* **Schema version**: 2", "* **Schema version: 1",
+                    "* __Schema version__: 2", "- __Schema version:__ 2", "* Schema version: bad", vline("unknown"), "schema_version: 2",
                     vline(1) + "\n" + vline(2)):
         damaged = source.replace(vline(1), version)
         hotel.write_text(damaged)
@@ -1027,6 +1028,22 @@ def test_bank_refuses_bad_versions_before_publishing_any_change():
             assert code == 5 and error["error"] == "unsupported_schema"
             assert hotel.read_text() == damaged and airline.read_bytes() == original
             assert set(airline.parent.iterdir()) == {airline, hotel}
+
+
+def test_bank_version_bullets_and_indented_resolution_boundary():
+    home, airline, _ = _import_bank()
+    original = airline.read_bytes().replace(b"- **Resolution**: PENDING\r\n", b"")
+    original = original.replace(b"### #17", b"  ### #17").replace(b"### #3", b"  ### #18")
+    for field in ("* **Schema version**: 1", "* __Schema version__: 1", "- __Schema version:__ 1", "* Schema version: 1"):
+        airline.write_bytes(original.replace(vline(1).encode(), field.encode()))
+        assert _bank_json(["migrate", "--json"], home)[1] == 0
+        before = airline.read_bytes()
+        assert before.count(field.encode()) == 1
+        assert _bank_json(["resolve", "--id", "17", "--resolution", "CLOSED",
+                           "--note", "Example", "--json"], home)[1] == 0
+        marker = b"\r\n\r\n  ### #18"
+        assert airline.read_bytes() == before.replace(
+            marker, b"\r\n- **Resolution**: CLOSED\r\n- **Resolution Note**: Example" + marker)
 
 
 def test_bank_migration_never_bootstraps_or_guesses_damaged_records():
@@ -1068,6 +1085,37 @@ def test_bank_migration_failed_replace_keeps_original_and_cleans_staging():
             replace.assert_called_once()
     assert (airline.read_bytes(), hotel.read_bytes()) == original
     assert set(airline.parent.iterdir()) == {airline, hotel}
+
+
+def test_bank_migration_second_replace_names_file_and_allows_retry():
+    import io
+    import runpy
+    from contextlib import redirect_stderr
+    from unittest.mock import patch
+
+    home, airline, hotel = _import_bank()
+    original = hotel.read_bytes()
+    replace = os.replace
+
+    def fail_hotel(src, dst):
+        if dst.name == hotel.name:
+            raise OSError("simulated failure")
+        replace(src, dst)
+
+    diagnostic = io.StringIO()
+    with patch.dict(os.environ, HOME=home), patch.object(sys, "argv", [BANK, "migrate"]):
+        with patch("os.replace", side_effect=fail_hotel), redirect_stderr(diagnostic):
+            try:
+                runpy.run_path(BANK, run_name="__main__")
+            except SystemExit as exc:
+                assert exc.code == 5
+            else:
+                raise AssertionError("Expected replacement failure")
+    assert hotel.name in diagnostic.getvalue()
+    assert hotel.read_bytes() == original
+    assert set(airline.parent.iterdir()) == {airline, hotel}
+    report, code = _bank_json(["migrate", "--json"], home)
+    assert code == 0 and report["stamped"] == {airline.name: 0, hotel.name: 1}
 
 
 def test_bank_update_corrects_fields_assessed_wrong_at_intake():

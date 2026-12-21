@@ -27,7 +27,7 @@ Examples:
   python3 complaints-bank.py --store hotel file --brand Hilton --property "Example Hotel Downtown" --reservation RES-000000 --stay-dates 2030-02-01/2030-02-04 --loyalty-status "Hilton Honors Gold" --passenger "Alex Example" --category HABITABILITY --severity MAJOR --summary "No hot water for 2 of 3 nights, maintenance never resolved it" --outcome "Full refund of the stay + points compensation"
   python3 complaints-bank.py check --airline DL --passenger "Alex Example"
   python3 complaints-bank.py --store hotel check --brand Hilton --passenger "Alex Example"
-  python3 complaints-bank.py --store hotel resolve --id 1 --resolution RESOLVED --note "2-night refund + 30K Honors points"
+  python3 complaints-bank.py --store hotel resolve --id 1 --resolution RESOLVED --note "7 Example Galaxy tokens"
 """
 
 import argparse
@@ -453,10 +453,10 @@ def cmd_init(args):
         _init_default()
 
 
-def read_bank(store="airline"):
+def read_bank(store="airline", newline=None):
     require_initialized()
     ensure_bank(store)
-    with open(store_path(store), "r") as f:
+    with open(store_path(store), "r", newline=newline) as f:
         return f.read()
 
 
@@ -479,6 +479,7 @@ def inspect_bank(lines):
     complaints = []
     ids = set()
     headings = []
+    section_end = len(lines)
     section = "before"
     current = None
     for index, raw in enumerate(lines):
@@ -487,6 +488,7 @@ def inspect_bank(lines):
             if section == "before" and re.fullmatch(r"<!-- COMPLAINTS_START\b.*-->", line):
                 section = "inside"
             elif section == "inside" and re.fullmatch(r"<!-- COMPLAINTS_END\b.*-->", line):
+                section_end = index
                 section = "after"
                 current = None
             else:
@@ -499,10 +501,13 @@ def inspect_bank(lines):
             current = {"id": int(match[1]), "category": match[2], "title": match[3]}
             complaints.append(current)
             headings.append(index)
-        elif re.match(r"(?:-\s*)?(?:\*\*)?schema[ _]+version\b", line, re.I):
-            version = re.fullmatch(r"- \*\*schema[ _]version\*\*:\s*(.*)", line, re.I)
+        elif re.match(r"(?:[-*+]\s*)?[*_]*schema[ _]+version(?=\b|_)", line, re.I):
+            label = r"schema[ _]+version"
+            version = re.fullmatch(
+                rf"[-*+]\s+(?:{label}\s*:|(?P<bold>\*\*|__){label}"
+                rf"(?:\s*:(?P=bold)|(?P=bold)\s*:))\s*(\d+)", line, re.I)
             if (current is None or "schema_version" in current or not version
-                    or version[1] != str(SCHEMA_VERSION)):
+                    or version[2] != str(SCHEMA_VERSION)):
                 refuse_bank("unsupported_schema", "Check schema versions or update the advocate.")
             current["schema_version"] = SCHEMA_VERSION
         elif current is not None:
@@ -518,14 +523,18 @@ def inspect_bank(lines):
     if section != "after":
         refuse_bank("invalid_bank", "Check the complaint section boundaries.")
     legacy = [i for i, record in zip(headings, complaints) if "schema_version" not in record]
-    return complaints, legacy
+    return complaints, legacy, list(zip(headings, headings[1:] + [section_end]))
+
+
+def versioned_records(lines):
+    complaints, legacy, bounds = inspect_bank(lines)
+    if legacy:
+        refuse_bank("migration_required", "Run the advocate owner's complaint-bank migration first.")
+    return list(zip(complaints, bounds))
 
 
 def parse_complaints(content):
-    complaints, legacy = inspect_bank(content.split("\n"))
-    if legacy:
-        refuse_bank("migration_required", "Run the advocate owner's complaint-bank migration first.")
-    return complaints
+    return [record for record, _ in versioned_records(content.split("\n"))]
 
 
 def cmd_migrate(args):
@@ -542,7 +551,7 @@ def cmd_migrate(args):
                 refuse_bank("invalid_bank", "Expected regular files in the linked bank directory.")
             with path.open(encoding="utf-8", newline="") as source:
                 lines = source.readlines()
-            _, legacy = inspect_bank(lines)
+            _, legacy, _ = inspect_bank(lines)
             counts[name] = len(legacy)
             if not legacy:
                 continue
@@ -561,7 +570,10 @@ def cmd_migrate(args):
         if not counts:
             refuse_bank("invalid_bank", "Link an existing complaint bank before migrating.")
         for path, temporary in staged.items():
-            os.replace(temporary, path)
+            try:
+                os.replace(temporary, path)
+            except OSError:
+                refuse_bank("bank_io_error", f"Could not replace {path.name}. Retry migration.")
 
     if args.json:
         emit_json({"schema_version": SCHEMA_VERSION, "changed": bool(staged), "stamped": counts})
@@ -967,7 +979,7 @@ def reject_multiline(values, json_mode):
     sys.exit(1)
 
 
-def apply_complaint_updates(body, updates):
+def apply_complaint_updates(body, updates, newline=""):
     """Set each named field on a complaint's body lines, returning the new body.
 
     A text-level edit rather than a reserialize: format_complaint() writes only the
@@ -981,7 +993,8 @@ def apply_complaint_updates(body, updates):
         label = kv.group(1) if kv else None
         if label in updates:
             indent = line[:len(line) - len(line.lstrip())]
-            out.append(f"{indent}- **{label}**: {updates[label]}")
+            ending = line[len(line.rstrip("\r\n")):]
+            out.append(f"{indent}- **{label}**: {updates[label]}{ending}")
             seen.add(label)
             continue
         out.append(line)
@@ -991,7 +1004,7 @@ def apply_complaint_updates(body, updates):
         return out
     last_field = max((i for i, ln in enumerate(out)
                       if re.match(r"- \*\*(.+?)\*\*:", ln.strip())), default=-1)
-    additions = [f"- **{label}**: {value}" for label, value in missing]
+    additions = [f"- **{label}**: {value}{newline}" for label, value in missing]
     return out[:last_field + 1] + additions + out[last_field + 1:]
 
 
@@ -1099,16 +1112,10 @@ def cmd_update(args):
 def cmd_resolve(args):
     reject_multiline({"note": args.note}, args.json)
     store = args.store
-    content = read_bank(store)
-    complaints = parse_complaints(content)
-
-    target = None
-    for c in complaints:
-        if c["id"] == args.id:
-            target = c
-            break
-
-    if not target:
+    lines = read_bank(store, newline="").splitlines(keepends=True)
+    match = next(((record, bounds) for record, bounds in versioned_records(lines)
+                  if record["id"] == args.id), None)
+    if match is None:
         if getattr(args, "json", False):
             emit_json({"error": "not_found", "id": args.id, "store": store})
         print(f"ERROR: Complaint #{args.id} not found.", file=sys.stderr)
@@ -1122,25 +1129,14 @@ def cmd_resolve(args):
         print(f"ERROR: Invalid resolution '{res}'. Valid: {', '.join(VALID_RESOLUTIONS)}", file=sys.stderr)
         sys.exit(1)
 
-    # Find and update the resolution line in the raw content
-    lines = content.split("\n")
-    in_target = False
-    for i, line in enumerate(lines):
-        if re.match(rf"### #{args.id}\s", line):
-            in_target = True
-        elif line.startswith("### #") and in_target:
-            break
-        elif in_target and line.strip().startswith("- **Resolution**:"):
-            lines[i] = f"- **Resolution**: {res}"
-            # Add or update resolution note
-            if args.note:
-                if i + 1 < len(lines) and lines[i + 1].strip().startswith("- **Resolution Note**:"):
-                    lines[i + 1] = f"- **Resolution Note**: {args.note}"
-                else:
-                    lines.insert(i + 1, f"- **Resolution Note**: {args.note}")
-            break
-
-    write_bank("\n".join(lines), store)
+    target, (start, end) = match
+    updates = {"Resolution": res}
+    if args.note:
+        updates["Resolution Note"] = args.note
+    body = lines[start + 1:end]
+    newline = lines[start][len(lines[start].rstrip("\r\n")):]
+    lines[start + 1:end] = apply_complaint_updates(body, updates, newline=newline)
+    write_bank("".join(lines), store)
     if getattr(args, "json", False):
         updated = dict(target)
         updated["resolution"] = res
