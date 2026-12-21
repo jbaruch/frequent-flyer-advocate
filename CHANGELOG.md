@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.9.46 — 2026-12-21
+
 ### Fixed
 
 - Version airline and hotel complaint records. The advocate migrates existing banks without renumbering records and refuses unsupported versions.
