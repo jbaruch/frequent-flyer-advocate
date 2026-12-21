@@ -635,7 +635,7 @@ def test_hotel_store_file_list_check_resolve_roundtrip():
     chk = run(BANK, ["--store", "hotel", "check", "--brand", "Hilton", "--passenger", "Alex"], home)
     assert chk.returncode == 0 and "HABITABILITY" in chk.stdout, f"hotel check failed:\n{chk.stdout}"
     rv = run(BANK, ["--store", "hotel", "resolve", "--id", "1", "--resolution", "RESOLVED",
-                    "--note", "2-night refund + 30K Honors points"], home)
+                    "--note", "7 Example Galaxy tokens"], home)
     assert rv.returncode == 0, f"hotel resolve failed:\n{rv.stderr}"
     chk2 = run(BANK, ["--store", "hotel", "check", "--brand", "Hilton"], home)
     assert "RESOLVED" in chk2.stdout, f"resolution not reflected:\n{chk2.stdout}"
@@ -943,6 +943,184 @@ def _filed_bank(prefix, filing=None):
     assert run(BANK, ["init", "--default"], home).returncode == 0
     assert run(BANK, filing or _AIRLINE_FILE, home).returncode == 0
     return home
+
+
+def _import_bank():
+    home = fresh_home()
+    bank = Path(_mktemp("ffa-export-"))
+    airline, hotel = bank / "complaints.md", bank / "hotel-complaints.md"
+    for path, field, newline in ((airline, "Airline", "\r\n"), (hotel, "Brand", "\n")):
+        text = (
+            "# Example bank\n<!-- COMPLAINTS_START — do not edit this marker -->\n"
+            "### #17 — [SERVICE] Example incident\n"
+            f"- **{field}**: XX\n- **Legacy note**: preserve — exactly  \n"
+            "- **Resolution**: PENDING\n\n"
+            "### #3 — [OTHER] Example incident\n"
+            f"{vline(1)}\n- **Resolution**: CLOSED\n"
+            "<!-- COMPLAINTS_END — do not edit this marker -->"
+        )
+        path.write_bytes(text.replace("\n", newline).encode())
+        path.chmod(0o600)
+    linked, code = _bank_json(["link", "--path", str(bank), "--json"], home)
+    assert code == 0 and linked["filed"] == 4
+    return home, airline, hotel
+
+
+def test_owner_migration_preserves_both_files_and_next_ids():
+    home, airline, hotel = _import_bank()
+    originals = {p: p.read_bytes() for p in (airline, hotel)}
+    report, code = _bank_json(["migrate", "--json"], home)
+    assert code == 0 and report == {"schema_version": 1, "changed": True,
+                                    "stamped": {airline.name: 1, hotel.name: 1}}
+    migrated = {}
+    for path, newline in ((airline, b"\r\n"), (hotel, b"\n")):
+        expected = originals[path].replace(b"incident" + newline,
+                                           b"incident" + newline + vline(1).encode() + newline, 1)
+        assert path.read_bytes() == expected
+        assert path.stat().st_mode & 0o777 == 0o600
+        migrated[path] = path.stat().st_ino
+    again, code = _bank_json(["migrate", "--json"], home)
+    assert code == 0 and again["changed"] is False and not any(again["stamped"].values())
+    for path, inode in migrated.items():
+        assert path.stat().st_ino == inode
+    for store, filing in (("airline", _AIRLINE_FILE), ("hotel", _HOTEL_FILE)):
+        payload, code = _bank_json([*filing, "--json"], home)
+        assert code == 0 and payload["filed"]["id"] == 18
+        assert payload["filed"]["schema_version"] == 1
+        rows = _bank_json(["--store", store, "list", "--json"], home)[0]["complaints"]
+        assert [(r["id"], r["schema_version"]) for r in rows] == [(17, 1), (3, 1), (18, 1)]
+
+
+def test_bank_refuses_ordinary_access_before_migration():
+    home, airline, hotel = _import_bank()
+    original = airline.read_bytes(), hotel.read_bytes()
+    for args in (["pending"], ["list"], ["check", "--airline", "XX"], _AIRLINE_FILE,
+                 _HOTEL_FILE, ["update", "--id", "3", "--summary", "changed"],
+                 ["resolve", "--id", "17", "--resolution", "CLOSED"]):
+        error, code = _bank_json([*args, "--json"], home)
+        assert code == 5 and error["error"] == "migration_required"
+        assert (airline.read_bytes(), hotel.read_bytes()) == original
+
+
+def test_bank_fields_cannot_inject_version_lines():
+    home = _filed_bank("bank-version-")
+    bank = Path(_bank_file(home, "complaints.md"))
+    original = bank.read_bytes()
+    injection = "Example\n" + vline(2)
+    for args in ([*_AIRLINE_FILE[:-1], injection],
+                 ["resolve", "--id", "1", "--resolution", "CLOSED", "--note", injection]):
+        error, code = _bank_json([*args, "--json"], home)
+        assert code != 0 and error["error"] == "multiline_value"
+        assert bank.read_bytes() == original
+
+
+def test_bank_refuses_bad_versions_before_publishing_any_change():
+    home, airline, hotel = _import_bank()
+    original = airline.read_bytes()
+    source = hotel.read_text()
+    for version in (vline(2), vline(0), "* **Schema version**: 2", "* **Schema version: 1",
+                    "* __Schema version__: 2", "- __Schema version:__ 2", "* Schema version: bad", vline("unknown"), "schema_version: 2",
+                    vline(1) + "\n" + vline(2)):
+        damaged = source.replace(vline(1), version)
+        hotel.write_text(damaged)
+        for args in (["migrate"], ["--store", "hotel", "list"], _HOTEL_FILE):
+            error, code = _bank_json([*args, "--json"], home)
+            assert code == 5 and error["error"] == "unsupported_schema"
+            assert hotel.read_text() == damaged and airline.read_bytes() == original
+            assert set(airline.parent.iterdir()) == {airline, hotel}
+
+
+def test_bank_version_bullets_and_indented_resolution_boundary():
+    home, airline, _ = _import_bank()
+    original = airline.read_bytes().replace(b"- **Resolution**: PENDING\r\n", b"")
+    original = original.replace(b"### #17", b"  ### #17").replace(b"### #3", b"  ### #18")
+    for field in ("* **Schema version**: 1", "* __Schema version__: 1", "- __Schema version:__ 1", "* Schema version: 1"):
+        written = original.replace(vline(1).encode(), field.encode())
+        airline.write_bytes(written)
+        assert _bank_json(["migrate", "--json"], home)[1] == 0
+        before = airline.read_bytes()
+        assert before.count(field.encode()) == 1
+        # Only the one unversioned record is stamped; the bullet-style version
+        # is recognised, so no canonical line is added beside it.
+        canonical = vline(1).encode()
+        assert before.count(canonical) == written.count(canonical) + 1
+        assert _bank_json(["resolve", "--id", "17", "--resolution", "CLOSED",
+                           "--note", "Example", "--json"], home)[1] == 0
+        marker = b"\r\n\r\n  ### #18"
+        assert airline.read_bytes() == before.replace(
+            marker, b"\r\n- **Resolution**: CLOSED\r\n- **Resolution Note**: Example" + marker)
+
+
+def test_bank_migration_never_bootstraps_or_guesses_damaged_records():
+    home = fresh_home()
+    assert _bank_json(["migrate", "--json"], home)[1] != 0
+    bank = Path(store_path(home, "complaint-bank"))
+    assert not bank.exists()
+    bank.mkdir(parents=True)
+    assert _bank_json(["migrate", "--json"], home)[1] != 0
+    assert not list(bank.iterdir())
+    home, airline, hotel = _import_bank()
+    airline.unlink()
+    source = hotel.read_text()
+    for damaged in (source.replace("COMPLAINTS_END", "MISSING"),
+                    source.replace("#17", "#3"), source.replace("#17", "#invalid")):
+        hotel.write_text(damaged)
+        error, code = _bank_json(["migrate", "--json"], home)
+        assert code == 5 and error["error"] == "invalid_bank"
+        assert hotel.read_text() == damaged and not airline.exists()
+    hotel.write_text(source)
+    assert _bank_json(["migrate", "--json"], home)[1] == 0
+    assert not airline.exists()
+
+
+def test_bank_migration_failed_replace_keeps_original_and_cleans_staging():
+    import runpy
+    from unittest.mock import patch
+
+    home, airline, hotel = _import_bank()
+    original = airline.read_bytes(), hotel.read_bytes()
+    with patch.dict(os.environ, HOME=home), patch.object(sys, "argv", [BANK, "migrate"]):
+        with patch("os.replace", side_effect=OSError("simulated failure")) as replace:
+            try:
+                runpy.run_path(BANK, run_name="__main__")
+            except SystemExit as exc:
+                assert exc.code == 5
+            else:
+                raise AssertionError("Failed replacement must stop migration")
+            replace.assert_called_once()
+    assert (airline.read_bytes(), hotel.read_bytes()) == original
+    assert set(airline.parent.iterdir()) == {airline, hotel}
+
+
+def test_bank_migration_second_replace_names_file_and_allows_retry():
+    import io
+    import runpy
+    from contextlib import redirect_stderr
+    from unittest.mock import patch
+
+    home, airline, hotel = _import_bank()
+    original = hotel.read_bytes()
+    replace = os.replace
+
+    def fail_hotel(src, dst):
+        if dst.name == hotel.name:
+            raise OSError("simulated failure")
+        replace(src, dst)
+
+    diagnostic = io.StringIO()
+    with patch.dict(os.environ, HOME=home), patch.object(sys, "argv", [BANK, "migrate"]):
+        with patch("os.replace", side_effect=fail_hotel), redirect_stderr(diagnostic):
+            try:
+                runpy.run_path(BANK, run_name="__main__")
+            except SystemExit as exc:
+                assert exc.code == 5
+            else:
+                raise AssertionError("Expected replacement failure")
+    assert hotel.name in diagnostic.getvalue()
+    assert hotel.read_bytes() == original
+    assert set(airline.parent.iterdir()) == {airline, hotel}
+    report, code = _bank_json(["migrate", "--json"], home)
+    assert code == 0 and report["stamped"] == {airline.name: 0, hotel.name: 1}
 
 
 def test_bank_update_corrects_fields_assessed_wrong_at_intake():
@@ -2120,7 +2298,7 @@ def test_migration_adds_the_compensation_section_to_an_older_store():
 
 
 def test_only_advocate_invokes_the_internal_prior_compensation_command():
-    tracker = "skills/frequent-flyer-advocate/scripts/credits-tracker.py"
+    tracker = '"$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py"'
     advocate = Path(HERE).parent / "SKILL.md"
     step4 = advocate.read_text().split("## Step 4 —")[1].split("\n## ")[0]
     router = Path(ROUTER_SKILL).read_text()
@@ -2468,12 +2646,41 @@ def test_the_advocate_skill_does_not_restate_the_type_vocabulary():
 
 
 def test_router_invocations_use_the_exact_cross_skill_script_operand():
-    tracker = "skills/frequent-flyer-advocate/scripts/credits-tracker.py"
+    tracker = '"$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py"'
     invocations = _router_invocations()
     assert invocations, f"no Python invocations found in {ROUTER_SKILL}"
     for line in invocations:
         operands = re.findall(r"\bpython3[ \t]+([^\s`]+)", line)
         assert operands == [tracker], f"wrong Python script operand: {line.strip()}"
+
+
+def test_mounted_entry_points_work_outside_the_checkout():
+    home, airline, hotel = _import_bank()
+    inventory = _prior_inventory(home, active=[_prior_row(7, value="EXAMPLE")],
+                                 archive=[_prior_row(8, value="EXAMPLE")],
+                                 compensation=[_prior_row(9, kind="MILES", value="EXAMPLE")])
+    original = inventory.read_bytes()
+    mount = Path(home) / ".claude" / "skills"
+    advocate = mount / "tessl__frequent-flyer-advocate"
+    router = mount / "tessl__using-travel-credits"
+    shutil.copytree(SCRIPTS, advocate / "scripts")
+    shutil.copy(Path(HERE).parent / "SKILL.md", advocate)
+    router.mkdir()
+    shutil.copy(ROUTER_SKILL, router)
+    cwd = _mktemp("ffa-unrelated-")
+    for skill, action in ((router, "status"), (advocate, "migrate")):
+        step = (skill / "SKILL.md").read_text().split("## Step 1 —")[1].split("\n## ")[0]
+        commands = [line for line in step.splitlines()
+                    if line.startswith("python3 ") and line.endswith(f" {action} --json")]
+        assert len(commands) == 1
+        result = subprocess.run(["sh", "-c", commands[0]], cwd=cwd, env=dict(os.environ, HOME=home),
+                                capture_output=True, text=True)
+        assert result.returncode == 0, result.stderr
+        if action == "status":
+            assert _json_out(result)["state"] == "ready"
+        else:
+            assert _json_out(result)["stamped"] == {airline.name: 1, hotel.name: 1}
+    assert inventory.read_bytes() == original
 
 
 def test_router_always_passes_json():

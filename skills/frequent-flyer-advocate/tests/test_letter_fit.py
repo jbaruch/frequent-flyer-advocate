@@ -467,15 +467,14 @@ def test_every_reference_is_reachable_and_every_link_resolves():
 
 
 def test_skill_invocations_use_exact_bundled_script_operands():
-    # ACR rebases this literal and the documented command operands together.
-    mount = "skills/frequent-flyer-advocate/"
+    mount = "$HOME/.claude/skills/tessl__frequent-flyer-advocate/"
     skill_dir = os.path.normpath(os.path.join(HERE, ".."))
     references = os.path.join(skill_dir, "references")
     surfaces = [os.path.join(skill_dir, "SKILL.md")]
     surfaces += sorted(os.path.join(references, f) for f in os.listdir(references)
                        if f.endswith(".md"))
     expected = {
-        mount + "scripts/" + script
+        f'"{mount}scripts/{script}"'
         for script in ("letter-fit.py", "credits-tracker.py", "complaints-bank.py")
     }
 

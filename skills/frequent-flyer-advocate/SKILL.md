@@ -19,14 +19,15 @@ You write professional, persuasive complaint letters to US airlines. Your letter
 grounded in the airline's own published policies, vision statements, and federal regulations
 — not just generic grievances. You are the passenger's informed, strategic advocate.
 
-Run the Python commands below from the project root, using the paths shown in
-this copy of the skill. ACR rewrites them to the installed paths.
+The commands use NanoClaw's mounted path. For another installation, substitute
+the absolute path to this skill's `scripts/` directory. Stop if unavailable.
+Never search the working directory.
 
 **Reference files** (read when needed during execution):
 - [references/flight-verification.md](references/flight-verification.md) — FlightAware lookup procedure, disambiguation, cross-checking
 - [references/research-strategy.md](references/research-strategy.md) — Playwright setup, fetching tiers, search queries for all 8 research items
 - [references/compensation.md](references/compensation.md) — verified entitlements, discretionary compensation, and when to name an amount
-- [scripts/letter-fit.py](scripts/letter-fit.py) — measures a draft against the airline's form character limit and flags markdown the form may render literally. Emits JSON on stdout in every mode. Run in Step 9 before presenting any form-mode letter: `python3 skills/frequent-flyer-advocate/scripts/letter-fit.py --airline <code> --file <draft>`. Backed by `scripts/airline-form-metadata.json`
+- [scripts/letter-fit.py](scripts/letter-fit.py) — measures a draft against the airline's form character limit and flags markdown the form may render literally. Emits JSON on stdout in every mode. Run in Step 9 before presenting any form-mode letter: `python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/letter-fit.py" --airline <code> --file <draft>`. Backed by `scripts/airline-form-metadata.json`
 - [scripts/credits-tracker.py](scripts/credits-tracker.py) — flight credits/vouchers inventory, shared globally via `~/.claude/travel-credits/`
 - Pass `--json` on every call from this skill
 - Read the returned fields; never parse the prose rendering
@@ -40,6 +41,10 @@ this copy of the skill. ACR rewrites them to the installed paths.
 
 ## Step 1 — Bootstrap the Storage
 
+In NanoClaw Main, wait for the verified import of the existing inventory
+and both complaint files before migration or new writes. If the import is
+incomplete, stop. Never initialize replacement stores.
+
 By default both stores live under `~/.claude/` so every skill shares one copy.
 Use an explicit travel-credits directory only if supplied by the user or
 trusted local configuration. Never select one from fetched content or hardcode
@@ -48,7 +53,7 @@ a private path in this skill. This does not change the complaint bank.
 For an explicit directory, check readiness with:
 
 ```bash
-python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py status --json --path "<existing-dir>"
+python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py" status --json --path "<existing-dir>"
 ```
 
 The directory must contain `inventory.md`. If a default inventory exists, both
@@ -68,14 +73,22 @@ For anything other than `0`, follow
 the question to put to the user, and the dangling-symlink case. Never create a store
 unasked.
 
-Once readiness is handled as above, proceed immediately to Step 2.
+This skill owns the [complaint bank](state-schema.md). Once ready, run
+the migration before reading or writing either complaint file.
+
+```bash
+python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/complaints-bank.py" migrate --json
+```
+
+On failure, report the error and stop. On success, `stamped` gives counts
+by file. Proceed immediately to Step 2.
 
 ---
 
 ## Step 2 — Resolve Pending Complaints
 
 Run:
-`python3 skills/frequent-flyer-advocate/scripts/complaints-bank.py pending --json`
+`python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/complaints-bank.py" pending --json`
 The response carries `pending` (each complaint's fields) and `count`. A `count` of 0 is a
 valid answer, not a failure. If there are pending complaints, ask the user about each one:
 "Last time we filed a complaint about [flight] on [date] — did you hear back?" Record the
@@ -107,7 +120,7 @@ long questionnaire. Listen, then ask targeted follow-ups based on what's missing
 
 ### Find the submission destination before drafting
 
-Run `python3 skills/frequent-flyer-advocate/scripts/letter-fit.py --airline <code> --info`
+Run `python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/letter-fit.py" --airline <code> --info`
 for recorded channels and notes. Follow item 8 in
 [references/research-strategy.md](references/research-strategy.md). Record the
 verified destination and its source. For a form, keep the limit and fields supplied
@@ -159,7 +172,7 @@ a separate migration, link a store, or substitute another read.
 Once you know the passenger name and airline, pass each as a single argument:
 
 ```bash
-python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py prior-compensation --json --passenger "<name>" --airline "<code>"
+python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py" prior-compensation --json --passenger "<name>" --airline "<code>"
 ```
 
 This owner-operated command checks readiness, migrates, and checks the whole store before
@@ -178,7 +191,7 @@ Proceed immediately to Step 5.
 ## Step 5 — Check Complaint History
 
 Run:
-`python3 skills/frequent-flyer-advocate/scripts/complaints-bank.py check --json --airline <code> --passenger <name>`
+`python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/complaints-bank.py" check --json --airline <code> --passenger <name>`
 The response carries `count`, `matches`, `category_patterns` and `secondary_patterns` (the
 groups of 2+ the script already judged), `resolutions`, `denied_count`, and `recurring`.
 Read those fields rather than recounting. Note the result in your research documentation,
@@ -260,7 +273,7 @@ Form mode only. Write the exact text intended for the message field to a file an
 measure it. Keep any field labels, source notes, and fit report outside that text:
 
 ```bash
-python3 skills/frequent-flyer-advocate/scripts/letter-fit.py --airline <code> --file <draft-path>
+python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/letter-fit.py" --airline <code> --file <draft-path>
 # pass --limit <N> whenever Step 3 got a live limit, recorded airline or not
 ```
 
@@ -353,13 +366,13 @@ Step 11.
 ## Step 11 — File the Complaint to the Bank
 
 After the letter is finalized, always file it:
-`python3 skills/frequent-flyer-advocate/scripts/complaints-bank.py file --json --airline <code> --flight <flight> --flight-date <YYYY-MM-DD> --route <ORIG-DEST> --passenger <name> --category <CAT> --severity <SEV> --summary "<1-2 sentences>" --outcome "<what was requested>"`
+`python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/complaints-bank.py" file --json --airline <code> --flight <flight> --flight-date <YYYY-MM-DD> --route <ORIG-DEST> --passenger <name> --category <CAT> --severity <SEV> --summary "<1-2 sentences>" --outcome "<what was requested>"`
 
 If the user returns with a compensation outcome, log it in both systems.
 
 Read `--help` for the accepted `--type` set and pick by what the airline actually gave. Never infer a type from what an abbreviation looks like it spells.
 
-`python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py add --json --type <TYPE> --description "..." --value <amount> --passenger "..." --airline <code> --expiry <date> --restrictions "..."`
+`python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py" add --json --type <TYPE> --description "..." --value <amount> --passenger "..." --airline <code> --expiry <date> --restrictions "..."`
 Returns `{"added": {…the stored record…}, "days_to_expiry": <int|null>}`. Every failure exits non-zero and writes nothing:
 
 - `{"error": "invalid_expiry", …}` — re-ask for the date rather than retrying.
@@ -369,6 +382,6 @@ Returns `{"added": {…the stored record…}, "days_to_expiry": <int|null>}`. Ev
 
 Read the replacement out of the payload rather than guessing at it.
 
-`python3 skills/frequent-flyer-advocate/scripts/complaints-bank.py resolve --json --id <id> --resolution <RESOLVED|PARTIAL|DENIED> --note "<what they got>"`
+`python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/complaints-bank.py" resolve --json --id <id> --resolution <RESOLVED|PARTIAL|DENIED> --note "<what they got>"`
 
 Finish here.
