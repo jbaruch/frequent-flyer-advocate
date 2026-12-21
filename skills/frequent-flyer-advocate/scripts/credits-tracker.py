@@ -11,6 +11,11 @@ but credits for kids, on non-Delta airlines, or on hotel brands (Hilton, Marriot
 tracked too so nothing expires forgotten. A credit is tagged with --airline (airline issuer)
 and/or --brand (hotel/loyalty-program issuer); both filter and surface independently.
 
+Script lookup for both bundled skills: use only the installed advocate's
+scripts/credits-tracker.py. In NanoClaw this is
+$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py.
+A missing mount is an installation error. Never fall back to the caller's cwd.
+
 Every subcommand takes --json, which replaces the prose rendering with a single
 JSON object on stdout (diagnostics stay on stderr). Agent callers pass it; prose
 is the interactive human default.

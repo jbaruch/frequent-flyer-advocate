@@ -11,6 +11,7 @@ subcommand; default `airline` for back-compat):
 Both files share the same markdown structure; only the field schema and header template differ.
 
 Usage:
+  python3 complaints-bank.py migrate --json                 # owner only, all existing bank files
   python3 complaints-bank.py init [--default | --path DIR]   # set up new storage
   python3 complaints-bank.py link --path DIR                  # link an existing bank
   python3 complaints-bank.py [--store airline] file --airline CODE --flight FLNUM --flight-date YYYY-MM-DD --route ORIG-DEST --passenger NAME --category CAT --severity SEV --summary "..." --outcome "..."
@@ -35,11 +36,17 @@ import json
 import os
 import re
 import sys
+import tempfile
 from datetime import datetime
+from pathlib import Path
+from typing import NoReturn
 
 BANK_DIR = os.path.join(os.path.expanduser("~"), ".claude", "complaint-bank")
 COMPLAINTS_PATH = os.path.join(BANK_DIR, "complaints.md")  # airline store = bank-existence marker
 HOTEL_COMPLAINTS_PATH = os.path.join(BANK_DIR, "hotel-complaints.md")
+
+SCHEMA_VERSION = 1
+VERSION_LINE = f"- **Schema version**: {SCHEMA_VERSION}"
 
 # Category vocabularies are per-store. SERVICE/OTHER overlap between them is fine.
 VALID_CATEGORIES = [
@@ -460,41 +467,106 @@ def write_bank(content, store="airline"):
         f.write(content)
 
 
-def parse_complaints(content):
-    start_marker = "<!-- COMPLAINTS_START"
-    end_marker = "<!-- COMPLAINTS_END"
-    start_idx = content.find(start_marker)
-    end_idx = content.find(end_marker)
-    if start_idx == -1 or end_idx == -1:
-        return []
+def refuse_bank(error, detail) -> NoReturn:
+    print(f"ERROR: {detail}", file=sys.stderr)
+    if JSON_MODE:
+        emit_json({"error": error, "detail": detail})
+    sys.exit(5)
 
-    block = content[content.index("\n", start_idx) + 1:end_idx].strip()
-    if not block:
-        return []
 
+def inspect_bank(lines):
+    """Validate the entire file and locate only the headings needing an owner stamp."""
     complaints = []
-    current = {}
-    for line in block.split("\n"):
-        line = line.strip()
-        if line.startswith("### #"):
-            if current:
-                complaints.append(current)
-            match = re.match(r"### #(\d+)\s*[—–-]\s*\[([A-Z_]+)\]\s*(.*)", line)
-            if match:
-                current = {
-                    "id": int(match.group(1)),
-                    "category": match.group(2),
-                    "title": match.group(3),
-                }
-        elif line.startswith("- **") and current:
-            kv = re.match(r"- \*\*(.+?)\*\*:\s*(.*)", line)
-            if kv:
-                key = kv.group(1).lower().replace(" ", "_")
-                current[key] = kv.group(2)
+    ids = set()
+    headings = []
+    section = "before"
+    current = None
+    for index, raw in enumerate(lines):
+        line = raw.strip()
+        if line.startswith(("<!-- COMPLAINTS_START", "<!-- COMPLAINTS_END")):
+            if section == "before" and re.fullmatch(r"<!-- COMPLAINTS_START\b.*-->", line):
+                section = "inside"
+            elif section == "inside" and re.fullmatch(r"<!-- COMPLAINTS_END\b.*-->", line):
+                section = "after"
+                current = None
+            else:
+                refuse_bank("invalid_bank", "Check the complaint section boundaries.")
+        elif line.startswith("### #"):
+            match = re.fullmatch(r"### #(\d+)\s*[—–-]\s*\[([A-Z_]+)\]\s*(.*)", line)
+            if not match or section != "inside" or int(match[1]) in ids:
+                refuse_bank("invalid_bank", "Check complaint headings and unique IDs.")
+            ids.add(int(match[1]))
+            current = {"id": int(match[1]), "category": match[2], "title": match[3]}
+            complaints.append(current)
+            headings.append(index)
+        elif re.match(r"(?:-\s*)?(?:\*\*)?schema[ _]+version\b", line, re.I):
+            version = re.fullmatch(r"- \*\*schema[ _]version\*\*:\s*(.*)", line, re.I)
+            if (current is None or "schema_version" in current or not version
+                    or version[1] != str(SCHEMA_VERSION)):
+                refuse_bank("unsupported_schema", "Check schema versions or update the advocate.")
+            current["schema_version"] = SCHEMA_VERSION
+        elif current is not None:
+            field = re.fullmatch(r"- \*\*(.+?)\*\*:\s*(.*)", line)
+            if field:
+                key = field[1].lower().replace(" ", "_")
+                if key == "id":
+                    refuse_bank("invalid_bank", "Complaint IDs belong in headings only.")
+                current[key] = field[2]
+        elif section == "inside" and line:
+            refuse_bank("invalid_bank", "Check for data before the first complaint heading.")
 
-    if current:
-        complaints.append(current)
+    if section != "after":
+        refuse_bank("invalid_bank", "Check the complaint section boundaries.")
+    legacy = [i for i, record in zip(headings, complaints) if "schema_version" not in record]
+    return complaints, legacy
+
+
+def parse_complaints(content):
+    complaints, legacy = inspect_bank(content.split("\n"))
+    if legacy:
+        refuse_bank("migration_required", "Run the advocate owner's complaint-bank migration first.")
     return complaints
+
+
+def cmd_migrate(args):
+    """Preflight both files before publishing any change. Never bootstrap a missing store."""
+    require_initialized()
+    counts = {}
+    staged = {}
+    with contextlib.ExitStack() as cleanup:
+        for name in _BANK_FILES:
+            path = Path(BANK_DIR) / name
+            if not os.path.lexists(path):
+                continue
+            if path.is_symlink() or not path.is_file():
+                refuse_bank("invalid_bank", "Expected regular files in the linked bank directory.")
+            with path.open(encoding="utf-8", newline="") as source:
+                lines = source.readlines()
+            _, legacy = inspect_bank(lines)
+            counts[name] = len(legacy)
+            if not legacy:
+                continue
+            for index in legacy:
+                heading = lines[index]
+                newline = heading[len(heading.rstrip("\r\n")):]
+                indent = heading[:len(heading) - len(heading.lstrip())]
+                lines[index] += f"{indent}{VERSION_LINE}{newline}"
+            with tempfile.NamedTemporaryFile(mode="w", dir=BANK_DIR, delete=False,
+                                             encoding="utf-8", newline="") as target:
+                staged[path] = target.name
+                cleanup.callback(Path(target.name).unlink, missing_ok=True)
+                target.writelines(lines)
+                target.flush()
+                os.fsync(target.fileno())
+        if not counts:
+            refuse_bank("invalid_bank", "Link an existing complaint bank before migrating.")
+        for path, temporary in staged.items():
+            os.replace(temporary, path)
+
+    if args.json:
+        emit_json({"schema_version": SCHEMA_VERSION, "changed": bool(staged), "stamped": counts})
+    else:
+        print(f"Stamped {sum(counts.values())} complaints at schema version {SCHEMA_VERSION}.")
 
 
 # Both store files are valid bank-existence markers — a bank may hold only hotel complaints,
@@ -514,7 +586,8 @@ def _count_all_complaints(directory):
     total = 0
     for f in _bank_files_present(directory):
         with open(os.path.join(directory, f), "r") as fh:
-            total += len(parse_complaints(fh.read()))
+            # Bootstrap must recognize occupied banks even before migration.
+            total += sum(line.strip().startswith("### #") for line in fh)
     return total
 
 
@@ -535,7 +608,7 @@ def format_complaint(c, store="airline"):
     else:
         header = f"### #{c['id']} — [{c['category']}] {c.get('flight', '?')} {c.get('route', '?')} {c.get('flight_date', '?')}"
         fields = AIRLINE_FIELDS
-    lines = [header]
+    lines = [header, VERSION_LINE]
     for key in fields:
         if key in c:
             label = key.replace("_", " ").title()
@@ -580,6 +653,7 @@ def _require_store_args(args, store):
 def cmd_file(args):
     store = args.store
     _require_store_args(args, store)
+    reject_multiline(vars(args), args.json)
 
     cat = args.category.upper()
     valid_cats = categories_for(store)
@@ -601,6 +675,7 @@ def cmd_file(args):
     cid = next_id(content)
 
     complaint = {
+        "schema_version": SCHEMA_VERSION,
         "id": cid,
         "category": cat,
         "date_filed": datetime.now().strftime("%Y-%m-%d"),
@@ -1022,6 +1097,7 @@ def cmd_update(args):
 
 
 def cmd_resolve(args):
+    reject_multiline({"note": args.note}, args.json)
     store = args.store
     content = read_bank(store)
     complaints = parse_complaints(content)
@@ -1173,6 +1249,8 @@ if __name__ == "__main__":
 
     sub.add_parser("status", help="Report bank readiness: ready (0) / missing (3) / invalid (4)", parents=[common])
 
+    sub.add_parser("migrate", help="Owner only: version all existing complaint files", parents=[common])
+
     # `file`: store-specific required args (--airline… vs --brand…) can't be argparse-required
     # because --store is resolved alongside them; cmd_file enforces them per store. The shared
     # args stay argparse-required since both stores need them.
@@ -1247,6 +1325,7 @@ if __name__ == "__main__":
             "init": cmd_init,
             "link": cmd_link,
             "status": cmd_status,
+            "migrate": cmd_migrate,
             "file": cmd_file,
             "check": cmd_check,
             "resolve": cmd_resolve,
@@ -1254,6 +1333,8 @@ if __name__ == "__main__":
             "pending": cmd_pending,
             "list": cmd_list,
         }[args.command](args)
+    except (OSError, UnicodeError):
+        refuse_bank("bank_io_error", "Check complaint bank access and UTF-8 encoding before retrying.")
     except SystemExit as exc:
         # Any exit that skipped emit_json still owes the caller an object: under --json an
         # empty stdout is unparseable, which reads as a crashed script rather than a

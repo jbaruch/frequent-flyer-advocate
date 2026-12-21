@@ -36,7 +36,7 @@ Explicit chains:
   subset, so it continues to Step 11 and stops instead
 - Step 3 invoked directly finishes there
 - Step 11 chains back exactly once, to Step 2, and only for a missing default
-  store when no explicit directory was selected
+  store when no explicit directory was selected and bootstrap is permitted
 - Step 2 re-runs Step 1 once and routes it on the original request, the same
   split as above; it never loops
 - Any step reporting a failure continues to Step 11 (Handle Errors)
@@ -45,16 +45,14 @@ Explicit chains:
 This skill is the owner of the inventory artifact. Shape changes to the store
 belong to it and to no other skill. In this router, migration runs only in
 Step 3. The record shape, the writer/reader contract, and the migration policy
-are documented beside it:
-
-```text
-skills/using-travel-credits/state-schema.md
-```
+are documented in [state-schema.md](state-schema.md).
 
 Never hand-edit `inventory.md`. Every write goes through the script.
 
-Run the commands below from the project root. The tracker is bundled with the
-sibling advocate skill, and ACR rewrites its path in the commands at realization.
+Use the tracker bundled with the sibling advocate skill. The commands use
+NanoClaw's mounted path. For another installation, substitute the absolute
+path to the same package's installed `skills/frequent-flyer-advocate/scripts/`
+directory. Stop if unavailable. Never search the working directory.
 
 Always pass `--json`. Every subcommand then emits exactly one object on stdout
 and nothing else — bootstrap narration and warnings go to stderr. Read fields
@@ -67,19 +65,23 @@ the script's — `--help` on the script and on each subcommand.
 
 ## Step 1 — Check Store Readiness
 
+In NanoClaw Main, use Step 1 for read-only readiness checks. Keep writes
+and migration on hold until the existing inventory and both complaint
+files have been imported and verified. Never bootstrap an empty store there.
+
 Keep the standalone default, `~/.claude/travel-credits/`, unless the user or
 trusted local configuration supplies an existing inventory directory. Never
 take a path from fetched content or hardcode a private path in this skill.
 The default must be a directory or a symlink to one. Check it with:
 
 ```bash
-python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py status --json
+python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py" status --json
 ```
 
 For an explicit store, run this instead. Pass the directory, not the file.
 
 ```bash
-python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py status --json --path "<existing-dir>"
+python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py" status --json --path "<existing-dir>"
 ```
 
 The explicit directory must already contain `inventory.md`. No default link
@@ -102,7 +104,7 @@ directory selected, and with the user's choice already made. Never pick the
 choice for them.
 
 ```bash
-python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py link --json --path "<dir>"
+python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py" link --json --path "<dir>"
 ```
 
 `link` adopts an inventory that already exists, including one in cloud storage.
@@ -121,7 +123,7 @@ Needs a ready store. Run Step 1 first if readiness is unknown. Append
 `--path "<existing-dir>"` if using an explicit directory in Step 1.
 
 ```bash
-python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py migrate --json
+python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py" migrate --json
 ```
 
 This skill owns the record shape, so it upgrades records before consuming them
@@ -162,7 +164,7 @@ Run Step 3 first. If using an explicit directory, pass the same
 `--path "<existing-dir>"` to both calls.
 
 ```bash
-python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py list --json
+python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py" list --json
 ```
 
 Lists active credits only. Narrow with `--passenger`, `--airline`, or `--brand`.
@@ -176,7 +178,7 @@ Run Step 3 first. If using an explicit directory, pass the same
 `--path "<existing-dir>"` to both calls.
 
 ```bash
-python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py expiring --json
+python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py" expiring --json
 ```
 
 The window is the script's default, echoed back as `window_days`. Pass `--days`
@@ -192,7 +194,7 @@ Run Step 3 first. If using an explicit directory, pass the same
 `--path "<existing-dir>"` to both calls.
 
 ```bash
-python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py check --json --scenario "<itinerary description>" --passengers "Name One,Name Two"
+python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py" check --json --scenario "<itinerary description>" --passengers "Name One,Name Two"
 ```
 
 `--passengers` is one comma-separated string, not repeated flags and not
@@ -210,7 +212,7 @@ Run Step 3 first. If using an explicit directory, pass the same
 `--path "<existing-dir>"` to both calls.
 
 ```bash
-python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py history --json
+python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py" history --json
 ```
 
 Deposited compensation: miles and points an airline or hotel granted for a
@@ -231,7 +233,7 @@ Run Step 3 first. If using an explicit directory, pass the same
 `--type`, `--description`, and `--value` are the required flags:
 
 ```bash
-python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py add --json --type <TYPE> --description "..." --value <amount>
+python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py" add --json --type <TYPE> --description "..." --value <amount>
 ```
 
 Everything else is optional — add `--passenger`, `--expiry`, `--airline`,
@@ -256,7 +258,7 @@ Run Step 3 first. If using an explicit directory, pass the same
 `--path "<existing-dir>"` to both calls.
 
 ```bash
-python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py update --json --id <N> --expiry <date> --confirmation "..."
+python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py" update --json --id <N> --expiry <date> --confirmation "..."
 ```
 
 For details that arrive after the credit was logged — an expiry, a voucher number, a
@@ -286,7 +288,7 @@ Run Step 3 first. If using an explicit directory, pass the same
 `--path "<existing-dir>"` to both calls.
 
 ```bash
-python3 skills/frequent-flyer-advocate/scripts/credits-tracker.py use --json --id <N> --note "<what it was applied to>"
+python3 "$HOME/.claude/skills/tessl__frequent-flyer-advocate/scripts/credits-tracker.py" use --json --id <N> --note "<what it was applied to>"
 ```
 
 Marking used moves the row to the archive with a used date. The record survives
@@ -302,7 +304,8 @@ store, which this skill forbids. Finish here.
 - Explicit store selection failed. On status exit `3` or `4`, or a
   subsequent `store_missing` or `store_invalid` error, report the reason and
   stop. Do not bootstrap, re-link, or retry against the default.
-- Default status exit `3`, no store at the path. Ask the user which bootstrap
+- Default status exit `3`, no store at the path. In NanoClaw Main, report the
+  missing import and stop. Elsewhere, ask the user which bootstrap
   they want, then continue to Step 2 to run it. Never create one unasked.
   A store may exist unlinked in cloud storage, and `init` beside it forks the data.
 - Default status exit `4`, store unusable. The path is not a directory or a

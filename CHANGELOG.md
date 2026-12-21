@@ -1,5 +1,10 @@
 # Changelog
 
+### Fixed
+
+- Version airline and hotel complaint records. The advocate migrates existing banks without renumbering records and refuses unsupported versions.
+- Run the bundled trackers and letter checker from the mounted advocate skill in NanoClaw.
+
 ## 0.9.45 — 2026-12-20
 
 ### Fixed
